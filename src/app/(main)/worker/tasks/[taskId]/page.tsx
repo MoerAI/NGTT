@@ -154,47 +154,6 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
         )}
       </div>
 
-      <ProgressBar current={completedCount} total={rows.length} label="전체 진행률" />
-
-      <div className="flex items-center gap-2 flex-wrap mt-3 mb-4">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))}
-          disabled={currentIndex === 0}
-        >
-          <ChevronLeft className="h-4 w-4" />
-          이전
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setCurrentIndex(Math.min(rows.length - 1, currentIndex + 1))}
-          disabled={currentIndex === rows.length - 1}
-        >
-          다음
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-        <Separator orientation="vertical" className="h-6" />
-        <div className="flex items-center gap-1">
-          <Input
-            type="number"
-            placeholder="Row #"
-            className="w-20 h-8 text-sm"
-            value={jumpInput}
-            onChange={(e) => setJumpInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleJump()}
-          />
-          <Button variant="outline" size="sm" onClick={handleJump}>
-            이동
-          </Button>
-        </div>
-        <Button variant="outline" size="sm" onClick={goToLastCompleted}>
-          <ArrowRight className="h-4 w-4 mr-1" />
-          미작업 위치로
-        </Button>
-      </div>
-
       {currentRow?.reviewStatus === 'rejected' && currentRow.reviewComment && (
         <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 mb-3">
           <p className="text-sm text-red-700 font-semibold">검수자 코멘트:</p>
@@ -257,6 +216,49 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
           {saving ? '저장 중...' : '저장 & 다음'}
           <ChevronRight className="h-4 w-4 ml-1" />
         </Button>
+      </div>
+
+      <div className="mt-6 pt-4 border-t">
+        <ProgressBar current={completedCount} total={rows.length} label="전체 진행률" />
+
+        <div className="flex items-center gap-2 flex-wrap mt-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))}
+            disabled={currentIndex === 0}
+          >
+            <ChevronLeft className="h-4 w-4" />
+            이전
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCurrentIndex(Math.min(rows.length - 1, currentIndex + 1))}
+            disabled={currentIndex === rows.length - 1}
+          >
+            다음
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+          <Separator orientation="vertical" className="h-6" />
+          <div className="flex items-center gap-1">
+            <Input
+              type="number"
+              placeholder="Row #"
+              className="w-20 h-8 text-sm"
+              value={jumpInput}
+              onChange={(e) => setJumpInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleJump()}
+            />
+            <Button variant="outline" size="sm" onClick={handleJump}>
+              이동
+            </Button>
+          </div>
+          <Button variant="outline" size="sm" onClick={goToLastCompleted}>
+            <ArrowRight className="h-4 w-4 mr-1" />
+            미작업 위치로
+          </Button>
+        </div>
       </div>
     </div>
   );

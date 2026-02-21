@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocs,
   updateDoc,
+  deleteDoc,
   query,
   where,
   orderBy,
@@ -208,6 +209,23 @@ export async function getUserTasks(uid: string): Promise<Task[]> {
 
 export async function updateTaskStatus(taskId: string, status: Task['status']): Promise<void> {
   await updateDoc(doc(db, 'tasks', taskId), { status });
+}
+
+export async function deleteTask(taskId: string): Promise<void> {
+  const rowsRef = collection(db, 'tasks', taskId, 'rows');
+  const rowsSnap = await getDocs(rowsRef);
+
+  const BATCH_SIZE = 450;
+  for (let i = 0; i < rowsSnap.docs.length; i += BATCH_SIZE) {
+    const batch = writeBatch(db);
+    const chunk = rowsSnap.docs.slice(i, i + BATCH_SIZE);
+    for (const rowDoc of chunk) {
+      batch.delete(rowDoc.ref);
+    }
+    await batch.commit();
+  }
+
+  await deleteDoc(doc(db, 'tasks', taskId));
 }
 
 // ============================================================

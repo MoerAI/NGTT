@@ -1,21 +1,25 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { getTask, getTaskProgress, getTaskRows } from '@/lib/firebase/firestore';
+import { useRouter } from 'next/navigation';
+import { getTask, getTaskProgress, getTaskRows, deleteTask } from '@/lib/firebase/firestore';
 import { generateCsv, downloadCsv } from '@/lib/utils/csvParser';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ProgressBar } from '@/components/common/ProgressBar';
-import { Download } from 'lucide-react';
+import { Download, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Task, TaskProgress, TaskRow } from '@/lib/types';
+import type { Task, TaskProgress } from '@/lib/types';
 
 export default function TaskDetailPage({ params }: { params: Promise<{ taskId: string }> }) {
   const { taskId } = use(params);
+  const router = useRouter();
   const [task, setTask] = useState<Task | null>(null);
   const [progress, setProgress] = useState<TaskProgress | null>(null);
   const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
@@ -58,6 +62,23 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
     }
   };
 
+  const handleDelete = async () => {
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      await deleteTask(taskId);
+      toast.success('Task가 삭제되었습니다.');
+      router.push('/admin');
+    } catch {
+      toast.error('Task 삭제에 실패했습니다.');
+    }
+    setDeleting(false);
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
@@ -89,6 +110,15 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
           <Button variant="outline" onClick={handleExport}>
             <Download className="h-4 w-4 mr-2" />
             CSV 내보내기
+          </Button>
+          <Button
+            variant={confirmDelete ? 'destructive' : 'outline'}
+            onClick={handleDelete}
+            disabled={deleting}
+            onBlur={() => setConfirmDelete(false)}
+          >
+            <Trash2 className="h-4 w-4 mr-2" />
+            {deleting ? '삭제 중...' : confirmDelete ? '정말 삭제' : '삭제'}
           </Button>
         </div>
       </div>

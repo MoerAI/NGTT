@@ -154,86 +154,6 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 mb-3">
-        <ProgressBar
-          current={completedRows.length + passedRows.length}
-          total={rows.length}
-          label="작업자 진행률"
-        />
-        <ProgressBar
-          current={confirmedCount}
-          total={completedRows.length}
-          label="검수 진행률"
-        />
-      </div>
-
-      <div className="flex gap-2 mb-3">
-        <Button
-          variant={filterMode === 'all' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => handleFilterChange('all')}
-        >
-          전체 ({rows.length})
-        </Button>
-        <Button
-          variant={filterMode === 'completed' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => handleFilterChange('completed')}
-        >
-          작업완료 ({completedRows.length})
-        </Button>
-        <Button
-          variant={filterMode === 'passed' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => handleFilterChange('passed')}
-        >
-          PASS ({passedRows.length})
-        </Button>
-      </div>
-
-      <div className="flex items-center gap-2 flex-wrap mb-4">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))}
-          disabled={currentIndex === 0}
-        >
-          <ChevronLeft className="h-4 w-4" />
-          이전
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setCurrentIndex(Math.min(filteredRows.length - 1, currentIndex + 1))}
-          disabled={currentIndex === filteredRows.length - 1}
-        >
-          다음
-          <ChevronRight className="h-4 w-4" />
-        </Button>
-        <Separator orientation="vertical" className="h-6" />
-        <span className="text-sm text-muted-foreground">
-          {filteredRows.length > 0 ? currentIndex + 1 : 0} / {filteredRows.length}
-        </span>
-        <Separator orientation="vertical" className="h-6" />
-        <div className="flex items-center gap-1">
-          <Input
-            type="number"
-            placeholder="#"
-            className="w-20 h-8 text-sm"
-            value={jumpInput}
-            onChange={(e) => setJumpInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleJump()}
-          />
-          <Button variant="outline" size="sm" onClick={handleJump}>
-            이동
-          </Button>
-        </div>
-        <Button variant="outline" size="sm" onClick={goToNextPendingReview}>
-          <ArrowRight className="h-4 w-4 mr-1" />
-          미검수 위치로
-        </Button>
-      </div>
-
       {filteredRows.length === 0 ? (
         <p className="text-center text-muted-foreground py-12">해당 필터의 항목이 없습니다.</p>
       ) : currentRow ? (
@@ -319,6 +239,88 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
           )}
         </>
       ) : null}
+
+      <div className="mt-6 pt-4 border-t">
+        <div className="grid grid-cols-2 gap-4">
+          <ProgressBar
+            current={completedRows.length + passedRows.length}
+            total={rows.length}
+            label="작업자 진행률"
+          />
+          <ProgressBar
+            current={confirmedCount}
+            total={completedRows.length}
+            label="검수 진행률"
+          />
+        </div>
+
+        <div className="flex gap-2 mt-3">
+          <Button
+            variant={filterMode === 'all' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => handleFilterChange('all')}
+          >
+            전체 ({rows.length})
+          </Button>
+          <Button
+            variant={filterMode === 'completed' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => handleFilterChange('completed')}
+          >
+            작업완료 ({completedRows.length})
+          </Button>
+          <Button
+            variant={filterMode === 'passed' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => handleFilterChange('passed')}
+          >
+            PASS ({passedRows.length})
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap mt-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))}
+            disabled={currentIndex === 0}
+          >
+            <ChevronLeft className="h-4 w-4" />
+            이전
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCurrentIndex(Math.min(filteredRows.length - 1, currentIndex + 1))}
+            disabled={currentIndex === filteredRows.length - 1}
+          >
+            다음
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+          <Separator orientation="vertical" className="h-6" />
+          <span className="text-sm text-muted-foreground">
+            {filteredRows.length > 0 ? currentIndex + 1 : 0} / {filteredRows.length}
+          </span>
+          <Separator orientation="vertical" className="h-6" />
+          <div className="flex items-center gap-1">
+            <Input
+              type="number"
+              placeholder="#"
+              className="w-20 h-8 text-sm"
+              value={jumpInput}
+              onChange={(e) => setJumpInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleJump()}
+            />
+            <Button variant="outline" size="sm" onClick={handleJump}>
+              이동
+            </Button>
+          </div>
+          <Button variant="outline" size="sm" onClick={goToNextPendingReview}>
+            <ArrowRight className="h-4 w-4 mr-1" />
+            미검수 위치로
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
