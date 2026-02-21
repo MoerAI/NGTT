@@ -38,11 +38,18 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
     if (!task) return;
 
     try {
-      const rows = await getTaskRows(taskId);
-      const allColumns = task.columns.filter((c) => c.mode !== 'hidden');
-      const headers = allColumns.map((c) => c.name);
+      const allRows = await getTaskRows(taskId);
+      const reviewedRows = allRows.filter((r) => r.reviewStatus !== 'pending');
 
-      const csvRows = rows.map((row) => {
+      if (reviewedRows.length === 0) {
+        toast.error('검수 완료된 데이터가 없습니다.');
+        return;
+      }
+
+      const allColumns = task.columns.filter((c) => c.mode !== 'hidden');
+      const headers = [...allColumns.map((c) => c.name), '검수결과'];
+
+      const csvRows = reviewedRows.map((row) => {
         const rowData: Record<string, string> = {};
         for (const col of allColumns) {
           if (col.mode === 'read') {
@@ -51,12 +58,13 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
             rowData[col.name] = row.writeData[col.name] || '';
           }
         }
+        rowData['검수결과'] = row.reviewStatus === 'confirmed' ? '승인' : '반려';
         return rowData;
       });
 
       const csvContent = generateCsv(headers, csvRows);
       downloadCsv(`${task.name}_export.csv`, csvContent);
-      toast.success('CSV 파일이 다운로드되었습니다.');
+      toast.success(`검수 완료된 ${reviewedRows.length}건이 다운로드되었습니다.`);
     } catch {
       toast.error('CSV 내보내기에 실패했습니다.');
     }
