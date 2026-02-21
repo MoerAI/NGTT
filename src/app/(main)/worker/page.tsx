@@ -20,7 +20,7 @@ export default function WorkerDashboardPage() {
     if (!user) return;
 
     const loadTasks = async () => {
-      const workerTasks = await getUserTasks(user.uid, 'worker');
+      const workerTasks = await getUserTasks(user.uid);
       setTasks(workerTasks);
 
       const progressMap: Record<string, TaskProgress> = {};

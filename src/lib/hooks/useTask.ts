@@ -51,11 +51,10 @@ export function useTask() {
   }, []);
 
   const handleGetUserTasks = useCallback(async (
-    uid: string,
-    role: 'worker' | 'reviewer'
+    uid: string
   ): Promise<Task[]> => {
     try {
-      return await getUserTasks(uid, role);
+      return await getUserTasks(uid);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Task 목록을 불러오는데 실패했습니다.');
       return [];

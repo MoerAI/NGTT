@@ -199,10 +199,9 @@ export async function getGroupTasks(groupId: string): Promise<Task[]> {
   return tasks;
 }
 
-export async function getUserTasks(uid: string, role: 'worker' | 'reviewer'): Promise<Task[]> {
+export async function getUserTasks(uid: string): Promise<Task[]> {
   const tasksRef = collection(db, 'tasks');
-  const field = role === 'worker' ? 'workerUid' : 'reviewerUid';
-  const q = query(tasksRef, where(field, '==', uid));
+  const q = query(tasksRef, where('workerUid', '==', uid));
   const snapshot = await getDocs(q);
   return snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Task));
 }
