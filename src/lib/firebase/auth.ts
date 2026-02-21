@@ -2,6 +2,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   GoogleAuthProvider,
   signOut as firebaseSignOut,
   updateProfile,
@@ -13,8 +14,7 @@ import type { UserProfile } from '@/lib/types';
 
 const googleProvider = new GoogleAuthProvider();
 
-// --- Create user profile in Firestore ---
-async function createUserProfile(user: User, displayName?: string): Promise<void> {
+export async function ensureUserProfile(user: User, displayName?: string): Promise<void> {
   try {
     const userRef = doc(db, 'users', user.uid);
     const userSnap = await getDoc(userRef);
@@ -39,7 +39,7 @@ export async function registerWithEmail(
 ): Promise<User> {
   const credential = await createUserWithEmailAndPassword(auth, email, password);
   await updateProfile(credential.user, { displayName });
-  await createUserProfile(credential.user, displayName);
+  await ensureUserProfile(credential.user, displayName);
   return credential.user;
 }
 
@@ -54,9 +54,25 @@ export async function loginWithEmail(
 
 // --- Google Sign-In ---
 export async function loginWithGoogle(): Promise<User> {
-  const credential = await signInWithPopup(auth, googleProvider);
-  await createUserProfile(credential.user);
-  return credential.user;
+  try {
+    const credential = await signInWithPopup(auth, googleProvider);
+    await ensureUserProfile(credential.user);
+    return credential.user;
+  } catch (err: unknown) {
+    const errorCode = (err as { code?: string })?.code || '';
+    const popupFailureCodes = [
+      'auth/popup-blocked',
+      'auth/popup-closed-by-user',
+      'auth/cancelled-popup-request',
+      '',
+    ];
+    if (popupFailureCodes.includes(errorCode)) {
+      // signInWithRedirect → page reload → onAuthStateChanged picks up the session
+      await signInWithRedirect(auth, googleProvider);
+      return null as unknown as User;
+    }
+    throw err;
+  }
 }
 
 // --- Sign Out ---

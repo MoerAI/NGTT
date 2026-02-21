@@ -37,8 +37,11 @@ export default function LoginPage() {
       await loginWithGoogle();
       router.push('/');
     } catch (err: unknown) {
-      const errorCode = (err as { code?: string })?.code || '';
-      toast.error(getFirebaseErrorMessage(errorCode));
+      const firebaseErr = err as { code?: string; message?: string };
+      const errorCode = firebaseErr?.code || '';
+      const errorMessage = firebaseErr?.message || '';
+      console.error('Google 로그인 에러:', errorCode, errorMessage, err);
+      toast.error(errorCode ? getFirebaseErrorMessage(errorCode) : (errorMessage || '알 수 없는 오류가 발생했습니다.'));
     } finally {
       setLoading(false);
     }
