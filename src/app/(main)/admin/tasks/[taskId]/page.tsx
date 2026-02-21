@@ -1,0 +1,156 @@
+'use client';
+
+import { useEffect, useState, use } from 'react';
+import { getTask, getTaskProgress, getTaskRows } from '@/lib/firebase/firestore';
+import { generateCsv, downloadCsv } from '@/lib/utils/csvParser';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { ProgressBar } from '@/components/common/ProgressBar';
+import { Download } from 'lucide-react';
+import { toast } from 'sonner';
+import type { Task, TaskProgress, TaskRow } from '@/lib/types';
+
+export default function TaskDetailPage({ params }: { params: Promise<{ taskId: string }> }) {
+  const { taskId } = use(params);
+  const [task, setTask] = useState<Task | null>(null);
+  const [progress, setProgress] = useState<TaskProgress | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadData = async () => {
+      const [taskData, progressData] = await Promise.all([
+        getTask(taskId),
+        getTaskProgress(taskId),
+      ]);
+      setTask(taskData);
+      setProgress(progressData);
+      setLoading(false);
+    };
+    loadData();
+  }, [taskId]);
+
+  const handleExport = async () => {
+    if (!task) return;
+
+    try {
+      const rows = await getTaskRows(taskId);
+      const allColumns = task.columns.filter((c) => c.mode !== 'hidden');
+      const headers = allColumns.map((c) => c.name);
+
+      const csvRows = rows.map((row) => {
+        const rowData: Record<string, string> = {};
+        for (const col of allColumns) {
+          if (col.mode === 'read') {
+            rowData[col.name] = row.readData[col.name] || '';
+          } else {
+            rowData[col.name] = row.writeData[col.name] || '';
+          }
+        }
+        return rowData;
+      });
+
+      const csvContent = generateCsv(headers, csvRows);
+      downloadCsv(`${task.name}_export.csv`, csvContent);
+      toast.success('CSV 파일이 다운로드되었습니다.');
+    } catch {
+      toast.error('CSV 내보내기에 실패했습니다.');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+      </div>
+    );
+  }
+
+  if (!task || !progress) {
+    return <p className="text-center text-muted-foreground py-12">Task를 찾을 수 없습니다.</p>;
+  }
+
+  const statusLabel: Record<string, string> = {
+    active: '진행중',
+    completed: '작업완료',
+    under_review: '검수중',
+    approved: '승인완료',
+  };
+
+  return (
+    <div className="space-y-6 max-w-3xl mx-auto">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">{task.name}</h1>
+          {task.description && <p className="text-muted-foreground">{task.description}</p>}
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge>{statusLabel[task.status]}</Badge>
+          <Button variant="outline" onClick={handleExport}>
+            <Download className="h-4 w-4 mr-2" />
+            CSV 내보내기
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">작업 진행률</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ProgressBar
+              current={progress.completedRows + progress.passedRows}
+              total={progress.totalRows}
+            />
+            <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
+              <span>완료: {progress.completedRows}</span>
+              <span>PASS: {progress.passedRows}</span>
+              <span>미작업: {progress.pendingRows}</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">검수 진행률</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ProgressBar
+              current={progress.confirmedRows}
+              total={progress.completedRows}
+            />
+            <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
+              <span>승인: {progress.confirmedRows}</span>
+              <span>반려: {progress.rejectedRows}</span>
+              <span>대기: {progress.pendingReviewRows}</span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Task 정보</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">파일명</span>
+            <span>{task.csvFileName}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">총 행 수</span>
+            <span>{task.totalRows}행</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">컬럼 설정</span>
+            <span>
+              읽기 {task.columns.filter((c) => c.mode === 'read').length}개 /
+              쓰기 {task.columns.filter((c) => c.mode === 'write').length}개
+            </span>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

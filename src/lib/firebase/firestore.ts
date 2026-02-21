@@ -1,0 +1,366 @@
+import {
+  collection,
+  doc,
+  addDoc,
+  setDoc,
+  getDoc,
+  getDocs,
+  updateDoc,
+  query,
+  where,
+  orderBy,
+  writeBatch,
+  serverTimestamp,
+  onSnapshot,
+  type DocumentData,
+  type QueryConstraint,
+  Timestamp,
+} from 'firebase/firestore';
+import { db } from './config';
+import type {
+  Group,
+  GroupMember,
+  Task,
+  TaskRow,
+  ColumnConfig,
+  TaskProgress,
+  Role,
+} from '@/lib/types';
+
+// ============================================================
+// Groups
+// ============================================================
+
+export async function createGroup(name: string, adminUid: string, adminEmail: string, adminDisplayName: string): Promise<string> {
+  const inviteCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+
+  const groupRef = await addDoc(collection(db, 'groups'), {
+    name,
+    adminUid,
+    members: [
+      {
+        uid: adminUid,
+        email: adminEmail,
+        displayName: adminDisplayName,
+        roles: ['admin'] as Role[],
+      },
+    ],
+    inviteCode,
+    createdAt: serverTimestamp(),
+  });
+
+  return groupRef.id;
+}
+
+export async function getGroup(groupId: string): Promise<Group | null> {
+  const groupRef = doc(db, 'groups', groupId);
+  const groupSnap = await getDoc(groupRef);
+  if (!groupSnap.exists()) return null;
+  return { id: groupSnap.id, ...groupSnap.data() } as Group;
+}
+
+export async function getUserGroups(uid: string): Promise<Group[]> {
+  try {
+    const groupsRef = collection(db, 'groups');
+    const q = query(groupsRef);
+    const snapshot = await getDocs(q);
+
+    const groups: Group[] = [];
+    snapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+      const members = data.members as GroupMember[];
+      if (members.some((m) => m.uid === uid)) {
+        groups.push({ id: docSnap.id, ...data } as Group);
+      }
+    });
+
+    return groups;
+  } catch (err) {
+    console.warn('Firestore 그룹 조회 실패:', err);
+    return [];
+  }
+}
+
+export async function addMemberToGroup(
+  groupId: string,
+  member: GroupMember
+): Promise<void> {
+  const group = await getGroup(groupId);
+  if (!group) throw new Error('그룹을 찾을 수 없습니다.');
+
+  // Check if member already exists
+  const existingIdx = group.members.findIndex((m) => m.uid === member.uid);
+  const updatedMembers = [...group.members];
+
+  if (existingIdx >= 0) {
+    // Merge roles
+    const existingRoles = updatedMembers[existingIdx].roles;
+    const newRoles = [...new Set([...existingRoles, ...member.roles])];
+    updatedMembers[existingIdx] = { ...updatedMembers[existingIdx], roles: newRoles };
+  } else {
+    updatedMembers.push(member);
+  }
+
+  await updateDoc(doc(db, 'groups', groupId), { members: updatedMembers });
+}
+
+export async function removeMemberFromGroup(groupId: string, memberUid: string): Promise<void> {
+  const group = await getGroup(groupId);
+  if (!group) throw new Error('그룹을 찾을 수 없습니다.');
+
+  const updatedMembers = group.members.filter((m) => m.uid !== memberUid);
+  await updateDoc(doc(db, 'groups', groupId), { members: updatedMembers });
+}
+
+export async function updateMemberRoles(
+  groupId: string,
+  memberUid: string,
+  roles: Role[]
+): Promise<void> {
+  const group = await getGroup(groupId);
+  if (!group) throw new Error('그룹을 찾을 수 없습니다.');
+
+  const updatedMembers = group.members.map((m) =>
+    m.uid === memberUid ? { ...m, roles } : m
+  );
+
+  await updateDoc(doc(db, 'groups', groupId), { members: updatedMembers });
+}
+
+export async function findUserByEmail(email: string): Promise<{ uid: string; email: string; displayName: string } | null> {
+  const usersRef = collection(db, 'users');
+  const q = query(usersRef, where('email', '==', email));
+  const snapshot = await getDocs(q);
+
+  if (snapshot.empty) return null;
+
+  const userDoc = snapshot.docs[0];
+  return {
+    uid: userDoc.id,
+    email: userDoc.data().email,
+    displayName: userDoc.data().displayName,
+  };
+}
+
+// ============================================================
+// Tasks
+// ============================================================
+
+/**
+ * Recursively remove undefined values from an object (Firestore rejects undefined).
+ */
+function removeUndefined(obj: Record<string, unknown>): Record<string, unknown> {
+  const cleaned: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value === undefined) continue;
+    if (Array.isArray(value)) {
+      cleaned[key] = value.map((item) =>
+        item !== null && typeof item === 'object' && !Array.isArray(item)
+          ? removeUndefined(item as Record<string, unknown>)
+          : item
+      );
+    } else if (value !== null && typeof value === 'object') {
+      cleaned[key] = removeUndefined(value as Record<string, unknown>);
+    } else {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
+
+export async function createTask(
+  taskData: Omit<Task, 'id' | 'createdAt'>
+): Promise<string> {
+  const sanitized = removeUndefined(taskData as unknown as Record<string, unknown>);
+  const taskRef = await addDoc(collection(db, 'tasks'), {
+    ...sanitized,
+    createdAt: serverTimestamp(),
+  });
+  return taskRef.id;
+}
+
+export async function getTask(taskId: string): Promise<Task | null> {
+  const taskRef = doc(db, 'tasks', taskId);
+  const taskSnap = await getDoc(taskRef);
+  if (!taskSnap.exists()) return null;
+  return { id: taskSnap.id, ...taskSnap.data() } as Task;
+}
+
+export async function getGroupTasks(groupId: string): Promise<Task[]> {
+  const tasksRef = collection(db, 'tasks');
+  const q = query(tasksRef, where('groupId', '==', groupId));
+  const snapshot = await getDocs(q);
+  const tasks = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Task));
+  tasks.sort((a, b) => {
+    const aTime = a.createdAt?.toMillis?.() ?? 0;
+    const bTime = b.createdAt?.toMillis?.() ?? 0;
+    return bTime - aTime;
+  });
+  return tasks;
+}
+
+export async function getUserTasks(uid: string, role: 'worker' | 'reviewer'): Promise<Task[]> {
+  const tasksRef = collection(db, 'tasks');
+  const field = role === 'worker' ? 'workerUid' : 'reviewerUid';
+  const q = query(tasksRef, where(field, '==', uid));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Task));
+}
+
+export async function updateTaskStatus(taskId: string, status: Task['status']): Promise<void> {
+  await updateDoc(doc(db, 'tasks', taskId), { status });
+}
+
+// ============================================================
+// Rows — Batch creation for CSV import
+// ============================================================
+
+export async function createTaskRows(
+  taskId: string,
+  rows: { index: number; readData: Record<string, string>; writeData: Record<string, string> }[]
+): Promise<void> {
+  // Firestore batch limit = 500 operations
+  const BATCH_SIZE = 450;
+
+  for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+    const batch = writeBatch(db);
+    const chunk = rows.slice(i, i + BATCH_SIZE);
+
+    for (const row of chunk) {
+      const rowRef = doc(collection(db, 'tasks', taskId, 'rows'));
+      batch.set(rowRef, {
+        index: row.index,
+        readData: row.readData,
+        writeData: row.writeData,
+        workerStatus: 'pending',
+        reviewStatus: 'pending',
+        reviewComment: '',
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await batch.commit();
+  }
+}
+
+export async function getTaskRows(taskId: string): Promise<TaskRow[]> {
+  const rowsRef = collection(db, 'tasks', taskId, 'rows');
+  const q = query(rowsRef, orderBy('index', 'asc'));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as TaskRow));
+}
+
+export async function getTaskRow(taskId: string, rowId: string): Promise<TaskRow | null> {
+  const rowRef = doc(db, 'tasks', taskId, 'rows', rowId);
+  const rowSnap = await getDoc(rowRef);
+  if (!rowSnap.exists()) return null;
+  return { id: rowSnap.id, ...rowSnap.data() } as TaskRow;
+}
+
+export async function updateRowWriteData(
+  taskId: string,
+  rowId: string,
+  writeData: Record<string, string>,
+  workerStatus: 'completed' | 'passed' = 'completed'
+): Promise<void> {
+  await updateDoc(doc(db, 'tasks', taskId, 'rows', rowId), {
+    writeData,
+    workerStatus,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function updateRowReviewStatus(
+  taskId: string,
+  rowId: string,
+  reviewStatus: 'confirmed' | 'rejected',
+  reviewComment?: string
+): Promise<void> {
+  const updateData: Record<string, unknown> = {
+    reviewStatus,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (reviewComment !== undefined) {
+    updateData.reviewComment = reviewComment;
+  }
+
+  // If rejected, reset workerStatus to 'pending' for re-work
+  if (reviewStatus === 'rejected') {
+    updateData.workerStatus = 'pending';
+  }
+
+  await updateDoc(doc(db, 'tasks', taskId, 'rows', rowId), updateData);
+}
+
+export async function passRow(taskId: string, rowId: string): Promise<void> {
+  await updateDoc(doc(db, 'tasks', taskId, 'rows', rowId), {
+    workerStatus: 'passed',
+    updatedAt: serverTimestamp(),
+  });
+}
+
+// ============================================================
+// Task Progress
+// ============================================================
+
+export async function getTaskProgress(taskId: string): Promise<TaskProgress> {
+  const rows = await getTaskRows(taskId);
+
+  const progress: TaskProgress = {
+    totalRows: rows.length,
+    completedRows: 0,
+    passedRows: 0,
+    pendingRows: 0,
+    confirmedRows: 0,
+    rejectedRows: 0,
+    pendingReviewRows: 0,
+  };
+
+  for (const row of rows) {
+    switch (row.workerStatus) {
+      case 'completed':
+        progress.completedRows++;
+        break;
+      case 'passed':
+        progress.passedRows++;
+        break;
+      case 'pending':
+        progress.pendingRows++;
+        break;
+    }
+
+    switch (row.reviewStatus) {
+      case 'confirmed':
+        progress.confirmedRows++;
+        break;
+      case 'rejected':
+        progress.rejectedRows++;
+        break;
+      case 'pending':
+        if (row.workerStatus === 'completed') {
+          progress.pendingReviewRows++;
+        }
+        break;
+    }
+  }
+
+  return progress;
+}
+
+// ============================================================
+// Real-time listeners
+// ============================================================
+
+export function subscribeToTaskRows(
+  taskId: string,
+  callback: (rows: TaskRow[]) => void
+): () => void {
+  const rowsRef = collection(db, 'tasks', taskId, 'rows');
+  const q = query(rowsRef, orderBy('index', 'asc'));
+
+  return onSnapshot(q, (snapshot) => {
+    const rows = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as TaskRow));
+    callback(rows);
+  });
+}
