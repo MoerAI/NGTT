@@ -231,15 +231,6 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
             <ChevronLeft className="h-4 w-4" />
             이전
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCurrentIndex(Math.min(rows.length - 1, currentIndex + 1))}
-            disabled={currentIndex === rows.length - 1}
-          >
-            다음
-            <ChevronRight className="h-4 w-4" />
-          </Button>
           <Separator orientation="vertical" className="h-6" />
           <div className="flex items-center gap-1">
             <Input

@@ -146,12 +146,6 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
           <h1 className="text-xl font-bold">{task.name}</h1>
           <p className="text-sm text-muted-foreground">검수 화면</p>
         </div>
-        {currentRow && (
-          <div className="flex items-center gap-2">
-            {workerStatusBadge(currentRow)}
-            {reviewStatusBadge(currentRow)}
-          </div>
-        )}
       </div>
 
       {filteredRows.length === 0 ? (
@@ -241,6 +235,20 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
       ) : null}
 
       <div className="mt-6 pt-4 border-t">
+        {currentRow && (
+          <div className="flex items-center gap-2 mb-3">
+            {workerStatusBadge(currentRow)}
+            {reviewStatusBadge(currentRow)}
+            {currentRow.reviewComment && (
+              <span className={`text-sm ml-2 ${
+                currentRow.reviewStatus === 'confirmed' ? 'text-green-700' : 'text-red-700'
+              }`}>
+                — {currentRow.reviewComment}
+              </span>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-4">
           <ProgressBar
             current={completedRows.length + passedRows.length}
