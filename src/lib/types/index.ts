@@ -37,9 +37,11 @@ export type WriteInputType = 'text' | 'radio' | 'dropdown';
 
 export interface WriteConfig {
   type: WriteInputType;
-  options?: string[];       // radio/dropdown 선택지
-  charLimit?: number;       // 글자 수 제한
-  wordLimit?: number;       // 단어 수 제한
+  options?: string[];
+  minCharLimit?: number;
+  charLimit?: number;
+  minWordLimit?: number;
+  wordLimit?: number;
 }
 
 export type ColumnMode = 'hidden' | 'read' | 'write';

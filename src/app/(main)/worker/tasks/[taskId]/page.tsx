@@ -53,12 +53,23 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
   const validateWriteData = (): boolean => {
     for (const col of writeColumns) {
       const value = writeValues[col.name] || '';
-      if (col.writeConfig?.charLimit && getCharCount(value) > col.writeConfig.charLimit) {
-        toast.error(`"${col.name}" 컬럼의 글자 수 제한(${col.writeConfig.charLimit}자)을 초과했습니다.`);
+      const charCount = getCharCount(value);
+      const wordCount = getWordCount(value);
+      const cfg = col.writeConfig;
+      if (cfg?.minCharLimit && charCount < cfg.minCharLimit) {
+        toast.error(`"${col.name}" 컬럼의 최소 글자 수(${cfg.minCharLimit}자) 이상 입력해야 합니다. (현재 ${charCount}자)`);
         return false;
       }
-      if (col.writeConfig?.wordLimit && getWordCount(value) > col.writeConfig.wordLimit) {
-        toast.error(`"${col.name}" 컬럼의 단어 수 제한(${col.writeConfig.wordLimit}개)을 초과했습니다.`);
+      if (cfg?.charLimit && charCount > cfg.charLimit) {
+        toast.error(`"${col.name}" 컬럼의 최대 글자 수(${cfg.charLimit}자)를 초과했습니다.`);
+        return false;
+      }
+      if (cfg?.minWordLimit && wordCount < cfg.minWordLimit) {
+        toast.error(`"${col.name}" 컬럼의 최소 단어 수(${cfg.minWordLimit}개) 이상 입력해야 합니다. (현재 ${wordCount}개)`);
+        return false;
+      }
+      if (cfg?.wordLimit && wordCount > cfg.wordLimit) {
+        toast.error(`"${col.name}" 컬럼의 최대 단어 수(${cfg.wordLimit}개)를 초과했습니다.`);
         return false;
       }
     }
@@ -306,14 +317,30 @@ function WriteField({
     );
   }
 
+  const charBelowMin = !!(config.minCharLimit && charCount < config.minCharLimit);
+  const charAboveMax = !!(config.charLimit && charCount > config.charLimit);
+  const wordBelowMin = !!(config.minWordLimit && wordCount < config.minWordLimit);
+  const wordAboveMax = !!(config.wordLimit && wordCount > config.wordLimit);
+  const hasError = charAboveMax || wordAboveMax;
+  const hasWarning = charBelowMin || wordBelowMin;
+
+  const charLabel = [
+    config.minCharLimit ? `${config.minCharLimit}~` : '',
+    config.charLimit ? `${config.charLimit}` : '',
+  ].filter(Boolean).join('');
+  const wordLabel = [
+    config.minWordLimit ? `${config.minWordLimit}~` : '',
+    config.wordLimit ? `${config.wordLimit}` : '',
+  ].filter(Boolean).join('');
+
   return (
     <div className="space-y-2">
       <div className="flex justify-between items-center">
         <Label className="text-sm font-semibold text-amber-900">{column.name}</Label>
-        <span className="text-xs text-amber-700">
-          {config.charLimit && `${charCount}/${config.charLimit}자`}
-          {config.charLimit && config.wordLimit && ' · '}
-          {config.wordLimit && `${wordCount}/${config.wordLimit}단어`}
+        <span className={`text-xs ${hasError ? 'text-red-600 font-semibold' : hasWarning ? 'text-orange-600' : 'text-amber-700'}`}>
+          {charLabel && `${charCount}/${charLabel}자`}
+          {charLabel && wordLabel && ' · '}
+          {wordLabel && `${wordCount}/${wordLabel}단어`}
         </span>
       </div>
       <Textarea
@@ -322,10 +349,7 @@ function WriteField({
         placeholder={`${column.name}을(를) 입력하세요`}
         rows={4}
         className={`bg-white text-base leading-relaxed ${
-          (config.charLimit && charCount > config.charLimit) ||
-          (config.wordLimit && wordCount > config.wordLimit)
-            ? 'border-destructive'
-            : ''
+          hasError ? 'border-destructive' : hasWarning ? 'border-orange-400' : ''
         }`}
       />
     </div>

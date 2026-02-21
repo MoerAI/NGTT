@@ -289,28 +289,58 @@ export default function TaskCreatePage() {
                     </div>
 
                     {col.writeConfig.type === 'text' && (
-                      <div className="flex gap-4">
-                        <div className="space-y-1 flex-1">
-                          <Label>글자 수 제한</Label>
-                          <Input
-                            type="number"
-                            placeholder="미설정"
-                            value={col.writeConfig.charLimit || ''}
-                            onChange={(e) =>
-                              updateWriteConfig(index, 'charLimit', e.target.value ? Number(e.target.value) : undefined)
-                            }
-                          />
+                      <div className="space-y-3">
+                        <div className="flex gap-4">
+                          <div className="space-y-1 flex-1">
+                            <Label>최소 글자 수</Label>
+                            <Input
+                              type="number"
+                              placeholder="0"
+                              min={0}
+                              value={col.writeConfig.minCharLimit || ''}
+                              onChange={(e) =>
+                                updateWriteConfig(index, 'minCharLimit', e.target.value ? Number(e.target.value) : undefined)
+                              }
+                            />
+                          </div>
+                          <div className="space-y-1 flex-1">
+                            <Label>최대 글자 수</Label>
+                            <Input
+                              type="number"
+                              placeholder="미설정"
+                              min={0}
+                              value={col.writeConfig.charLimit || ''}
+                              onChange={(e) =>
+                                updateWriteConfig(index, 'charLimit', e.target.value ? Number(e.target.value) : undefined)
+                              }
+                            />
+                          </div>
                         </div>
-                        <div className="space-y-1 flex-1">
-                          <Label>단어 수 제한</Label>
-                          <Input
-                            type="number"
-                            placeholder="미설정"
-                            value={col.writeConfig.wordLimit || ''}
-                            onChange={(e) =>
-                              updateWriteConfig(index, 'wordLimit', e.target.value ? Number(e.target.value) : undefined)
-                            }
-                          />
+                        <div className="flex gap-4">
+                          <div className="space-y-1 flex-1">
+                            <Label>최소 단어 수</Label>
+                            <Input
+                              type="number"
+                              placeholder="0"
+                              min={0}
+                              value={col.writeConfig.minWordLimit || ''}
+                              onChange={(e) =>
+                                updateWriteConfig(index, 'minWordLimit', e.target.value ? Number(e.target.value) : undefined)
+                              }
+                            />
+                          </div>
+                          <div className="space-y-1 flex-1">
+                            <Label>최대 단어 수</Label>
+                            <Input
+                              type="number"
+                              placeholder="미설정"
+                              min={0}
+                              value={col.writeConfig.wordLimit || ''}
+                              onChange={(e) =>
+                                updateWriteConfig(index, 'wordLimit', e.target.value ? Number(e.target.value) : undefined)
+                              }
+                            />
+                          </div>
                         </div>
                       </div>
                     )}

@@ -44,3 +44,9 @@ next-env.d.ts
 *.png
 test_data.csv
 agent_gpt5_third_alternatives_s0-eall_450.csv
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/e2e/.auth/
