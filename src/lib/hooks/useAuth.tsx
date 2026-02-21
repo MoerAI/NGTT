@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useContext, createContext, useCallback } from 'react';
-import { onAuthStateChanged, getRedirectResult, GoogleAuthProvider, type User } from 'firebase/auth';
+import { onAuthStateChanged, getRedirectResult, type User } from 'firebase/auth';
 import { auth } from '@/lib/firebase/config';
 import { getUserProfile, ensureUserProfile } from '@/lib/firebase/auth';
 import { getUserGroups } from '@/lib/firebase/firestore';
@@ -52,16 +52,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user, loadUserData]);
 
   useEffect(() => {
-    getRedirectResult(auth).then(async (result) => {
-      if (result?.user) {
-        await ensureUserProfile(result.user);
-      }
-    }).catch(() => {});
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (result?.user) {
+          await ensureUserProfile(result.user);
+        }
+      })
+      .catch(() => {});
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
-        await loadUserData(currentUser);
+        try {
+          await loadUserData(currentUser);
+        } catch (err) {
+          console.warn('Failed to load user data:', err);
+        }
       } else {
         setProfile(null);
         setGroups([]);
