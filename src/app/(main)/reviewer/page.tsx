@@ -9,23 +9,41 @@ import { ProgressBar } from '@/components/common/ProgressBar';
 import type { Task, TaskProgress } from '@/lib/types';
 
 export default function ReviewerDashboardPage() {
-  const { user } = useAuth();
-  const { getUserTasks, getTaskProgress } = useTask();
+  const { user, groups } = useAuth();
+  const { getGroupTasks, getTaskProgress } = useTask();
   const router = useRouter();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [progresses, setProgresses] = useState<Record<string, TaskProgress>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || groups.length === 0) return;
 
     const loadTasks = async () => {
-      const reviewerTasks = await getUserTasks(user.uid, 'reviewer');
-      setTasks(reviewerTasks);
+      const reviewerGroupIds = groups
+        .filter((g) => g.members.some((m) => m.uid === user.uid && m.roles.includes('reviewer')))
+        .map((g) => g.id);
+
+      const allTasks: Task[] = [];
+      const seen = new Set<string>();
+
+      await Promise.all(
+        reviewerGroupIds.map(async (groupId) => {
+          const groupTasks = await getGroupTasks(groupId);
+          for (const task of groupTasks) {
+            if (!seen.has(task.id)) {
+              seen.add(task.id);
+              allTasks.push(task);
+            }
+          }
+        })
+      );
+
+      setTasks(allTasks);
 
       const progressMap: Record<string, TaskProgress> = {};
       await Promise.all(
-        reviewerTasks.map(async (task) => {
+        allTasks.map(async (task) => {
           const progress = await getTaskProgress(task.id);
           if (progress) progressMap[task.id] = progress;
         })
@@ -35,7 +53,7 @@ export default function ReviewerDashboardPage() {
     };
 
     loadTasks();
-  }, [user]);
+  }, [user, groups]);
 
   if (loading) {
     return (
@@ -52,7 +70,7 @@ export default function ReviewerDashboardPage() {
       {tasks.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-muted-foreground">배정된 검수 Task가 없습니다.</p>
+            <p className="text-muted-foreground">검수할 Task가 없습니다.</p>
           </CardContent>
         </Card>
       ) : (

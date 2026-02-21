@@ -30,7 +30,6 @@ export default function TaskCreatePage() {
   const [csvData, setCsvData] = useState<CsvParseResult | null>(null);
   const [columns, setColumns] = useState<ColumnConfig[]>([]);
   const [workerUid, setWorkerUid] = useState('');
-  const [reviewerUid, setReviewerUid] = useState('');
 
   const handleFileUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -137,10 +136,6 @@ export default function TaskCreatePage() {
       toast.error('작업자를 선택하세요.');
       return;
     }
-    if (!reviewerUid) {
-      toast.error('검수자를 선택하세요.');
-      return;
-    }
 
     const writeColumns = columns.filter((c) => c.mode === 'write');
     if (writeColumns.length === 0) {
@@ -163,7 +158,6 @@ export default function TaskCreatePage() {
       csvFileName: csvFile!.name,
       columns,
       workerUid,
-      reviewerUid,
       totalRows: csvData.totalRows,
       status: 'active',
       createdBy: user.uid,
@@ -187,7 +181,6 @@ export default function TaskCreatePage() {
   }
 
   const workers = adminGroup.members.filter((m) => m.roles.includes('worker'));
-  const reviewers = adminGroup.members.filter((m) => m.roles.includes('reviewer'));
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
@@ -381,24 +374,9 @@ export default function TaskCreatePage() {
                 <p className="text-sm text-destructive">그룹에 작업자가 없습니다. 먼저 멤버를 초대하세요.</p>
               )}
             </div>
-            <div className="space-y-2">
-              <Label>검수자 *</Label>
-              <Select value={reviewerUid} onValueChange={setReviewerUid}>
-                <SelectTrigger>
-                  <SelectValue placeholder="검수자를 선택하세요" />
-                </SelectTrigger>
-                <SelectContent>
-                  {reviewers.map((r) => (
-                    <SelectItem key={r.uid} value={r.uid}>
-                      {r.displayName} ({r.email})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {reviewers.length === 0 && (
-                <p className="text-sm text-destructive">그룹에 검수자가 없습니다. 먼저 멤버를 초대하세요.</p>
-              )}
-            </div>
+            <p className="text-xs text-muted-foreground">
+              검수자는 그룹 내 검수자 역할을 가진 모든 멤버가 자동으로 참여합니다.
+            </p>
           </CardContent>
         </Card>
       )}

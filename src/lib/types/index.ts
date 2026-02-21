@@ -61,7 +61,7 @@ export interface Task {
   csvFileName: string;
   columns: ColumnConfig[];
   workerUid: string;
-  reviewerUid: string;
+  reviewerUid?: string;
   totalRows: number;
   status: TaskStatus;
   createdBy: string;

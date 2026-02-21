@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useState, useCallback, use } from 'react';
+import { useEffect, useState, use } from 'react';
 import { getTask } from '@/lib/firebase/firestore';
 import { useRows } from '@/lib/hooks/useRows';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,7 +14,7 @@ import { Separator } from '@/components/ui/separator';
 import { ProgressBar } from '@/components/common/ProgressBar';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, SkipForward, ArrowRight } from 'lucide-react';
-import type { Task, TaskRow, ColumnConfig } from '@/lib/types';
+import type { Task, ColumnConfig } from '@/lib/types';
 
 export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: string }> }) {
   const { taskId } = use(params);
@@ -128,8 +127,8 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
   }
 
   return (
-    <div className="space-y-4 max-w-3xl mx-auto">
-      <div className="flex items-center justify-between">
+    <div className="max-w-4xl mx-auto">
+      <div className="flex items-center justify-between mb-3">
         <div>
           <h1 className="text-xl font-bold">{task.name}</h1>
           <p className="text-sm text-muted-foreground">
@@ -157,7 +156,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
 
       <ProgressBar current={completedCount} total={rows.length} label="전체 진행률" />
 
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-2 flex-wrap mt-3 mb-4">
         <Button
           variant="outline"
           size="sm"
@@ -197,51 +196,51 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
       </div>
 
       {currentRow?.reviewStatus === 'rejected' && currentRow.reviewComment && (
-        <Card className="border-destructive">
-          <CardContent className="py-3">
-            <p className="text-sm text-destructive font-medium">검수자 코멘트:</p>
-            <p className="text-sm">{currentRow.reviewComment}</p>
-          </CardContent>
-        </Card>
+        <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 mb-3">
+          <p className="text-sm text-red-700 font-semibold">검수자 코멘트:</p>
+          <p className="text-sm text-red-800 mt-1">{currentRow.reviewComment}</p>
+        </div>
       )}
 
-      {readColumns.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">읽기 영역</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {readColumns.map((col) => (
-              <div key={col.name}>
-                <Label className="text-xs text-muted-foreground">{col.name}</Label>
-                <p className="mt-1 text-sm whitespace-pre-wrap bg-muted/50 rounded p-3">
-                  {currentRow?.readData[col.name] || '-'}
-                </p>
-              </div>
+      <div className="rounded-lg border overflow-hidden">
+        {readColumns.length > 0 && (
+          <div className="bg-blue-50 border-b border-blue-100">
+            <div className="px-4 py-2 bg-blue-100/70 border-b border-blue-200">
+              <span className="text-sm font-semibold text-blue-800">📖 읽기 영역</span>
+            </div>
+            <div className="divide-y divide-blue-100">
+              {readColumns.map((col) => (
+                <div key={col.name} className="px-5 py-3">
+                  <p className="text-xs font-medium text-blue-600 mb-1.5">{col.name}</p>
+                  <p className="text-base leading-relaxed whitespace-pre-wrap text-gray-900">
+                    {currentRow?.readData[col.name] || '-'}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="bg-amber-50">
+          <div className="px-4 py-2 bg-amber-100/70 border-b border-amber-200">
+            <span className="text-sm font-semibold text-amber-800">✏️ 쓰기 영역</span>
+          </div>
+          <div className="px-5 py-4 space-y-4">
+            {writeColumns.map((col) => (
+              <WriteField
+                key={col.name}
+                column={col}
+                value={writeValues[col.name] || ''}
+                onChange={(value) =>
+                  setWriteValues((prev) => ({ ...prev, [col.name]: value }))
+                }
+              />
             ))}
-          </CardContent>
-        </Card>
-      )}
+          </div>
+        </div>
+      </div>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">쓰기 영역</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {writeColumns.map((col) => (
-            <WriteField
-              key={col.name}
-              column={col}
-              value={writeValues[col.name] || ''}
-              onChange={(value) =>
-                setWriteValues((prev) => ({ ...prev, [col.name]: value }))
-              }
-            />
-          ))}
-        </CardContent>
-      </Card>
-
-      <div className="flex justify-between items-center pt-2">
+      <div className="flex justify-between items-center mt-4">
         <Button
           variant="destructive"
           onClick={handlePass}
@@ -253,6 +252,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
         <Button
           onClick={handleSaveAndNext}
           disabled={!isAllWriteFilled || saving}
+          size="lg"
         >
           {saving ? '저장 중...' : '저장 & 다음'}
           <ChevronRight className="h-4 w-4 ml-1" />
@@ -280,12 +280,12 @@ function WriteField({
   if (config.type === 'radio' && config.options) {
     return (
       <div className="space-y-2">
-        <Label>{column.name}</Label>
+        <Label className="text-sm font-semibold text-amber-900">{column.name}</Label>
         <RadioGroup value={value} onValueChange={onChange}>
           {config.options.map((opt) => (
             <div key={opt} className="flex items-center space-x-2">
               <RadioGroupItem value={opt} id={`${column.name}-${opt}`} />
-              <Label htmlFor={`${column.name}-${opt}`}>{opt}</Label>
+              <Label htmlFor={`${column.name}-${opt}`} className="text-base">{opt}</Label>
             </div>
           ))}
         </RadioGroup>
@@ -296,9 +296,9 @@ function WriteField({
   if (config.type === 'dropdown' && config.options) {
     return (
       <div className="space-y-2">
-        <Label>{column.name}</Label>
+        <Label className="text-sm font-semibold text-amber-900">{column.name}</Label>
         <Select value={value} onValueChange={onChange}>
-          <SelectTrigger>
+          <SelectTrigger className="bg-white text-base">
             <SelectValue placeholder="선택하세요" />
           </SelectTrigger>
           <SelectContent>
@@ -316,8 +316,8 @@ function WriteField({
   return (
     <div className="space-y-2">
       <div className="flex justify-between items-center">
-        <Label>{column.name}</Label>
-        <span className="text-xs text-muted-foreground">
+        <Label className="text-sm font-semibold text-amber-900">{column.name}</Label>
+        <span className="text-xs text-amber-700">
           {config.charLimit && `${charCount}/${config.charLimit}자`}
           {config.charLimit && config.wordLimit && ' · '}
           {config.wordLimit && `${wordCount}/${config.wordLimit}단어`}
@@ -327,13 +327,13 @@ function WriteField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={`${column.name}을(를) 입력하세요`}
-        rows={3}
-        className={
+        rows={4}
+        className={`bg-white text-base leading-relaxed ${
           (config.charLimit && charCount > config.charLimit) ||
           (config.wordLimit && wordCount > config.wordLimit)
             ? 'border-destructive'
             : ''
-        }
+        }`}
       />
     </div>
   );

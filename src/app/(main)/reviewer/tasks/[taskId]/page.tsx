@@ -1,71 +1,112 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { useRouter } from 'next/navigation';
 import { getTask } from '@/lib/firebase/firestore';
 import { useRows } from '@/lib/hooks/useRows';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Separator } from '@/components/ui/separator';
 import { ProgressBar } from '@/components/common/ProgressBar';
 import { toast } from 'sonner';
-import { Check, X, Eye, MessageSquare } from 'lucide-react';
-import type { Task, TaskRow, ColumnConfig } from '@/lib/types';
+import { ChevronLeft, ChevronRight, ArrowRight, Check, X } from 'lucide-react';
+import type { Task, TaskRow } from '@/lib/types';
 
 export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId: string }> }) {
   const { taskId } = use(params);
   const [task, setTask] = useState<Task | null>(null);
   const { rows, loading, reviewRow } = useRows(taskId, true);
-  const [selectedRow, setSelectedRow] = useState<TaskRow | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [jumpInput, setJumpInput] = useState('');
+  const [filterMode, setFilterMode] = useState<'all' | 'completed' | 'passed'>('all');
 
   useEffect(() => {
     getTask(taskId).then(setTask);
   }, [taskId]);
 
-  const completedRows = rows.filter((r) => r.workerStatus === 'completed');
-  const passedRows = rows.filter((r) => r.workerStatus === 'passed');
-  const pendingRows = rows.filter((r) => r.workerStatus === 'pending');
+  const filteredRows = filterMode === 'all'
+    ? rows
+    : rows.filter((r) => {
+        if (filterMode === 'completed') return r.workerStatus === 'completed';
+        if (filterMode === 'passed') return r.workerStatus === 'passed';
+        return true;
+      });
+
+  const currentRow = filteredRows[currentIndex];
+
+  useEffect(() => {
+    setReviewComment('');
+  }, [currentRow?.id]);
 
   const readColumns = task?.columns.filter((c) => c.mode === 'read') || [];
   const writeColumns = task?.columns.filter((c) => c.mode === 'write') || [];
 
-  const handleOpenRow = (row: TaskRow) => {
-    setSelectedRow(row);
-    setReviewComment('');
-    setDialogOpen(true);
-  };
+  const completedRows = rows.filter((r) => r.workerStatus === 'completed');
+  const passedRows = rows.filter((r) => r.workerStatus === 'passed');
+  const confirmedCount = rows.filter((r) => r.reviewStatus === 'confirmed').length;
 
   const handleConfirm = async () => {
-    if (!selectedRow) return;
+    if (!currentRow) return;
     setProcessing(true);
-    const success = await reviewRow(selectedRow.id, 'confirmed');
+    const success = await reviewRow(currentRow.id, 'confirmed');
     if (success) {
-      toast.success(`Row ${selectedRow.index + 1} 승인 완료`);
-      setDialogOpen(false);
+      toast.success(`Row ${currentRow.index + 1} 승인 완료`);
+      if (currentIndex < filteredRows.length - 1) {
+        setCurrentIndex(currentIndex + 1);
+      }
     }
     setProcessing(false);
   };
 
   const handleReject = async () => {
-    if (!selectedRow) return;
+    if (!currentRow) return;
     if (!reviewComment.trim()) {
       toast.error('반려 코멘트를 입력해주세요.');
       return;
     }
     setProcessing(true);
-    const success = await reviewRow(selectedRow.id, 'rejected', reviewComment.trim());
+    const success = await reviewRow(currentRow.id, 'rejected', reviewComment.trim());
     if (success) {
-      toast.success(`Row ${selectedRow.index + 1} 반려 완료`);
-      setDialogOpen(false);
+      toast.success(`Row ${currentRow.index + 1} 반려 완료`);
+      if (currentIndex < filteredRows.length - 1) {
+        setCurrentIndex(currentIndex + 1);
+      }
     }
     setProcessing(false);
+  };
+
+  const goToNextPendingReview = () => {
+    const nextIdx = filteredRows.findIndex(
+      (r, i) => i > currentIndex && r.workerStatus === 'completed' && r.reviewStatus === 'pending'
+    );
+    if (nextIdx >= 0) {
+      setCurrentIndex(nextIdx);
+    } else {
+      const fromStart = filteredRows.findIndex(
+        (r) => r.workerStatus === 'completed' && r.reviewStatus === 'pending'
+      );
+      if (fromStart >= 0) setCurrentIndex(fromStart);
+      else toast.info('검수 대기 중인 항목이 없습니다.');
+    }
+  };
+
+  const handleJump = () => {
+    const idx = parseInt(jumpInput, 10) - 1;
+    if (idx >= 0 && idx < filteredRows.length) {
+      setCurrentIndex(idx);
+      setJumpInput('');
+    } else {
+      toast.error(`1~${filteredRows.length} 사이의 번호를 입력하세요.`);
+    }
+  };
+
+  const handleFilterChange = (mode: 'all' | 'completed' | 'passed') => {
+    setFilterMode(mode);
+    setCurrentIndex(0);
   };
 
   if (loading || !task) {
@@ -75,8 +116,6 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
       </div>
     );
   }
-
-  const confirmedCount = rows.filter((r) => r.reviewStatus === 'confirmed').length;
 
   const reviewStatusBadge = (row: TaskRow) => {
     switch (row.reviewStatus) {
@@ -89,39 +128,33 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
     }
   };
 
-  const RowList = ({ rowList, emptyMessage }: { rowList: TaskRow[]; emptyMessage: string }) => (
-    <div className="space-y-2">
-      {rowList.length === 0 ? (
-        <p className="text-center text-sm text-muted-foreground py-8">{emptyMessage}</p>
-      ) : (
-        rowList.map((row) => (
-          <div
-            key={row.id}
-            className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 cursor-pointer"
-            onClick={() => handleOpenRow(row)}
-          >
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-medium">Row {row.index + 1}</span>
-              {reviewStatusBadge(row)}
-              {row.reviewComment && (
-                <MessageSquare className="h-3 w-3 text-muted-foreground" />
-              )}
-            </div>
-            <Eye className="h-4 w-4 text-muted-foreground" />
-          </div>
-        ))
-      )}
-    </div>
-  );
+  const workerStatusBadge = (row: TaskRow) => {
+    switch (row.workerStatus) {
+      case 'completed':
+        return <Badge variant="default">작업완료</Badge>;
+      case 'passed':
+        return <Badge variant="secondary">PASS</Badge>;
+      default:
+        return <Badge variant="outline">미작업</Badge>;
+    }
+  };
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
-      <div>
-        <h1 className="text-2xl font-bold">{task.name}</h1>
-        <p className="text-sm text-muted-foreground">검수 화면</p>
+    <div className="max-w-4xl mx-auto">
+      <div className="flex items-center justify-between mb-3">
+        <div>
+          <h1 className="text-xl font-bold">{task.name}</h1>
+          <p className="text-sm text-muted-foreground">검수 화면</p>
+        </div>
+        {currentRow && (
+          <div className="flex items-center gap-2">
+            {workerStatusBadge(currentRow)}
+            {reviewStatusBadge(currentRow)}
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-4 mb-3">
         <ProgressBar
           current={completedRows.length + passedRows.length}
           total={rows.length}
@@ -134,107 +167,158 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
         />
       </div>
 
-      <Tabs defaultValue="completed">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="completed">
-            작업완료 ({completedRows.length})
-          </TabsTrigger>
-          <TabsTrigger value="passed">
-            PASS ({passedRows.length})
-          </TabsTrigger>
-          <TabsTrigger value="pending">
-            미작업 ({pendingRows.length})
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="completed">
-          <RowList rowList={completedRows} emptyMessage="작업 완료된 항목이 없습니다." />
-        </TabsContent>
-        <TabsContent value="passed">
-          <RowList rowList={passedRows} emptyMessage="PASS된 항목이 없습니다." />
-        </TabsContent>
-        <TabsContent value="pending">
-          <RowList rowList={pendingRows} emptyMessage="미작업 항목이 없습니다." />
-        </TabsContent>
-      </Tabs>
+      <div className="flex gap-2 mb-3">
+        <Button
+          variant={filterMode === 'all' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => handleFilterChange('all')}
+        >
+          전체 ({rows.length})
+        </Button>
+        <Button
+          variant={filterMode === 'completed' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => handleFilterChange('completed')}
+        >
+          작업완료 ({completedRows.length})
+        </Button>
+        <Button
+          variant={filterMode === 'passed' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => handleFilterChange('passed')}
+        >
+          PASS ({passedRows.length})
+        </Button>
+      </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Row {selectedRow ? selectedRow.index + 1 : ''} 상세</DialogTitle>
-          </DialogHeader>
+      <div className="flex items-center gap-2 flex-wrap mb-4">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))}
+          disabled={currentIndex === 0}
+        >
+          <ChevronLeft className="h-4 w-4" />
+          이전
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setCurrentIndex(Math.min(filteredRows.length - 1, currentIndex + 1))}
+          disabled={currentIndex === filteredRows.length - 1}
+        >
+          다음
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+        <Separator orientation="vertical" className="h-6" />
+        <span className="text-sm text-muted-foreground">
+          {filteredRows.length > 0 ? currentIndex + 1 : 0} / {filteredRows.length}
+        </span>
+        <Separator orientation="vertical" className="h-6" />
+        <div className="flex items-center gap-1">
+          <Input
+            type="number"
+            placeholder="#"
+            className="w-20 h-8 text-sm"
+            value={jumpInput}
+            onChange={(e) => setJumpInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleJump()}
+          />
+          <Button variant="outline" size="sm" onClick={handleJump}>
+            이동
+          </Button>
+        </div>
+        <Button variant="outline" size="sm" onClick={goToNextPendingReview}>
+          <ArrowRight className="h-4 w-4 mr-1" />
+          미검수 위치로
+        </Button>
+      </div>
 
-          {selectedRow && (
-            <div className="space-y-4 pt-2">
-              {readColumns.length > 0 && (
-                <div className="space-y-2">
-                  <h3 className="font-medium text-sm text-muted-foreground">읽기 데이터</h3>
+      {filteredRows.length === 0 ? (
+        <p className="text-center text-muted-foreground py-12">해당 필터의 항목이 없습니다.</p>
+      ) : currentRow ? (
+        <>
+          <div className="rounded-lg border overflow-hidden">
+            {readColumns.length > 0 && (
+              <div className="bg-blue-50 border-b border-blue-100">
+                <div className="px-4 py-2 bg-blue-100/70 border-b border-blue-200">
+                  <span className="text-sm font-semibold text-blue-800">📖 읽기 영역</span>
+                </div>
+                <div className="divide-y divide-blue-100">
                   {readColumns.map((col) => (
-                    <div key={col.name} className="bg-muted/50 rounded p-3">
-                      <Label className="text-xs text-muted-foreground">{col.name}</Label>
-                      <p className="text-sm whitespace-pre-wrap mt-1">
-                        {selectedRow.readData[col.name] || '-'}
+                    <div key={col.name} className="px-5 py-3">
+                      <p className="text-xs font-medium text-blue-600 mb-1.5">{col.name}</p>
+                      <p className="text-base leading-relaxed whitespace-pre-wrap text-gray-900">
+                        {currentRow.readData[col.name] || '-'}
                       </p>
                     </div>
                   ))}
                 </div>
-              )}
+              </div>
+            )}
 
-              <div className="space-y-2">
-                <h3 className="font-medium text-sm text-muted-foreground">작업자 입력 데이터</h3>
+            <div className="bg-emerald-50">
+              <div className="px-4 py-2 bg-emerald-100/70 border-b border-emerald-200">
+                <span className="text-sm font-semibold text-emerald-800">📝 작업자 입력 데이터</span>
+              </div>
+              <div className="divide-y divide-emerald-100">
                 {writeColumns.map((col) => (
-                  <div key={col.name} className="bg-blue-50 rounded p-3">
-                    <Label className="text-xs text-muted-foreground">{col.name}</Label>
-                    <p className="text-sm whitespace-pre-wrap mt-1">
-                      {selectedRow.writeData[col.name] || '-'}
+                  <div key={col.name} className="px-5 py-3">
+                    <p className="text-xs font-medium text-emerald-600 mb-1.5">{col.name}</p>
+                    <p className="text-base leading-relaxed whitespace-pre-wrap text-gray-900">
+                      {currentRow.writeData[col.name] || '-'}
                     </p>
                   </div>
                 ))}
               </div>
+            </div>
+          </div>
 
-              {selectedRow.workerStatus === 'passed' && (
-                <div className="bg-yellow-50 border border-yellow-200 rounded p-3">
-                  <p className="text-sm text-yellow-800 font-medium">
-                    이 Row는 작업자가 PASS 처리했습니다.
-                  </p>
-                </div>
-              )}
-
-              {selectedRow.workerStatus === 'completed' && (
-                <div className="space-y-3">
-                  <div className="space-y-2">
-                    <Label>검수 코멘트 (반려 시 필수)</Label>
-                    <Textarea
-                      value={reviewComment}
-                      onChange={(e) => setReviewComment(e.target.value)}
-                      placeholder="반려 사유를 입력하세요"
-                      rows={2}
-                    />
-                  </div>
-
-                  <div className="flex gap-2 justify-end">
-                    <Button
-                      variant="destructive"
-                      onClick={handleReject}
-                      disabled={processing}
-                    >
-                      <X className="h-4 w-4 mr-1" />
-                      반려
-                    </Button>
-                    <Button
-                      onClick={handleConfirm}
-                      disabled={processing}
-                      className="bg-green-600 hover:bg-green-700"
-                    >
-                      <Check className="h-4 w-4 mr-1" />
-                      승인
-                    </Button>
-                  </div>
-                </div>
-              )}
+          {currentRow.workerStatus === 'passed' && (
+            <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-4 py-3 mt-3">
+              <p className="text-sm text-yellow-800 font-medium">
+                이 Row는 작업자가 PASS 처리했습니다.
+              </p>
             </div>
           )}
-        </DialogContent>
-      </Dialog>
+
+          {currentRow.workerStatus === 'completed' && (
+            <div className="mt-4 rounded-lg border bg-gray-50 p-4 space-y-3">
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">검수 코멘트 (반려 시 필수)</Label>
+                <Textarea
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="반려 사유를 입력하세요"
+                  rows={2}
+                  className="bg-white text-base"
+                />
+              </div>
+
+              <div className="flex gap-2 justify-end">
+                <Button
+                  variant="destructive"
+                  onClick={handleReject}
+                  disabled={processing}
+                  size="lg"
+                >
+                  <X className="h-4 w-4 mr-1" />
+                  반려
+                </Button>
+                <Button
+                  onClick={handleConfirm}
+                  disabled={processing}
+                  size="lg"
+                  className="bg-green-600 hover:bg-green-700"
+                >
+                  <Check className="h-4 w-4 mr-1" />
+                  승인
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
+      ) : null}
     </div>
   );
 }
