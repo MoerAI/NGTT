@@ -4,7 +4,7 @@ import { useState, useEffect, useContext, createContext, useCallback } from 'rea
 import { onAuthStateChanged, getRedirectResult, type User } from 'firebase/auth';
 import { auth } from '@/lib/firebase/config';
 import { getUserProfile, ensureUserProfile } from '@/lib/firebase/auth';
-import { getUserGroups } from '@/lib/firebase/firestore';
+import { subscribeToUserGroups } from '@/lib/firebase/firestore';
 import { getUserRoleInfo } from '@/lib/utils/roleUtils';
 import type { UserProfile, UserRoleInfo, Group } from '@/lib/types';
 
@@ -35,21 +35,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [roleInfo, setRoleInfo] = useState<UserRoleInfo>(defaultRoleInfo);
   const [loading, setLoading] = useState(true);
 
-  const loadUserData = useCallback(async (currentUser: User) => {
-    const [userProfile, userGroups] = await Promise.all([
-      getUserProfile(currentUser.uid),
-      getUserGroups(currentUser.uid),
-    ]);
-    setProfile(userProfile);
-    setGroups(userGroups);
-    setRoleInfo(getUserRoleInfo(userGroups, currentUser.uid));
-  }, []);
-
-  const refreshUserData = useCallback(async () => {
-    if (user) {
-      await loadUserData(user);
-    }
-  }, [user, loadUserData]);
+  const refreshUserData = useCallback(async () => {}, []);
 
   useEffect(() => {
     getRedirectResult(auth)
@@ -64,7 +50,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(currentUser);
       if (currentUser) {
         try {
-          await loadUserData(currentUser);
+          await ensureUserProfile(currentUser);
+          const userProfile = await getUserProfile(currentUser.uid);
+          setProfile(userProfile);
         } catch (err) {
           console.warn('Failed to load user data:', err);
         }
@@ -77,7 +65,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => unsubscribe();
-  }, [loadUserData]);
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+
+    const unsubscribe = subscribeToUserGroups(user.uid, (updatedGroups) => {
+      setGroups(updatedGroups);
+      setRoleInfo(getUserRoleInfo(updatedGroups, user.uid));
+    });
+
+    return () => unsubscribe();
+  }, [user]);
 
   return (
     <AuthContext.Provider value={{

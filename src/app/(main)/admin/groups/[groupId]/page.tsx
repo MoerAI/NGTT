@@ -3,7 +3,7 @@
 import { useEffect, useState, use } from 'react';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useGroup } from '@/lib/hooks/useGroup';
-import { getGroup } from '@/lib/firebase/firestore';
+import { subscribeToGroup } from '@/lib/firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,14 +26,12 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
 
-  const loadGroup = async () => {
-    const g = await getGroup(groupId);
-    setGroup(g);
-    setPageLoading(false);
-  };
-
   useEffect(() => {
-    loadGroup();
+    const unsubscribe = subscribeToGroup(groupId, (g) => {
+      setGroup(g);
+      setPageLoading(false);
+    });
+    return () => unsubscribe();
   }, [groupId]);
 
   const handleInvite = async () => {
@@ -47,7 +45,6 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
       toast.success(`${inviteEmail}을(를) ${inviteRole === 'worker' ? '작업자' : '검수자'}로 초대했습니다.`);
       setInviteEmail('');
       setDialogOpen(false);
-      loadGroup();
     } else if (error) {
       toast.error(error);
     }
@@ -58,7 +55,6 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
     const success = await removeMember(groupId, memberUid);
     if (success) {
       toast.success(`${memberName}을(를) 그룹에서 제거했습니다.`);
-      loadGroup();
     }
   };
 
@@ -79,7 +75,6 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
     const success = await updateRoles(groupId, memberUid, newRoles);
     if (success) {
       toast.success('역할이 변경되었습니다.');
-      loadGroup();
     }
   };
 

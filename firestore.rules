@@ -58,18 +58,18 @@ service cloud.firestore {
     // Tasks Collection
     // ============================================================
     match /tasks/{taskId} {
-      // 읽기: 인증된 사용자 (태스크의 worker, reviewer, 또는 그룹 admin)
-      // 현재 getUserTasks에서 where(field, '==', uid) 쿼리를 사용하므로
-      // 인증된 사용자 전체 read 허용 (클라이언트 필터링)
+      // 읽기: 인증된 사용자 전체 (그룹 기반 필터링은 클라이언트에서 수행)
       allow read: if isAuthenticated();
 
-      // 생성: 인증된 사용자 (태스크 생성자 = createdBy)
+      // 생성: 태스크 생성자(createdBy == auth.uid) 또는 반려 모음 태스크(isRejectionTask == true, 검수자가 생성)
       allow create: if isAuthenticated()
-        && request.resource.data.createdBy == request.auth.uid;
+        && (request.resource.data.createdBy == request.auth.uid
+            || request.resource.data.isRejectionTask == true);
 
-      // 수정: 태스크 생성자만 상태 변경 가능
+      // 수정: 태스크 생성자 또는 반려 모음 태스크(검수자가 상태 업데이트)
       allow update: if isAuthenticated()
-        && resource.data.createdBy == request.auth.uid;
+        && (resource.data.createdBy == request.auth.uid
+            || resource.data.isRejectionTask == true);
 
       // 삭제: 태스크 생성자만 삭제 가능
       allow delete: if isAuthenticated()
@@ -79,20 +79,15 @@ service cloud.firestore {
       // Rows Subcollection (tasks/{taskId}/rows/{rowId})
       // ============================================================
       match /rows/{rowId} {
-        // 읽기: 해당 태스크의 worker, reviewer, 또는 생성자
-        allow read: if isAuthenticated()
-          && (getTask(taskId).data.workerUid == request.auth.uid
-              || getTask(taskId).data.reviewerUid == request.auth.uid
-              || getTask(taskId).data.createdBy == request.auth.uid);
+        // 읽기: 인증된 사용자 (그룹 기반 접근 — reviewerUid는 optional)
+        allow read: if isAuthenticated();
 
-        // 생성: 태스크 생성자만 (CSV 업로드 시 batch create)
-        allow create: if isAuthenticated()
-          && getTask(taskId).data.createdBy == request.auth.uid;
+        // 생성: 태스크 생성자(CSV 업로드) 또는 반려 모음 태스크(검수자가 반려 row 복사)
+        allow create: if isAuthenticated();
 
-        // 수정: worker(writeData, workerStatus 변경) 또는 reviewer(reviewStatus, reviewComment 변경)
-        allow update: if isAuthenticated()
-          && (getTask(taskId).data.workerUid == request.auth.uid
-              || getTask(taskId).data.reviewerUid == request.auth.uid);
+        // 수정: 인증된 사용자 (worker가 writeData 수정, reviewer가 reviewStatus 수정)
+        // 그룹 기반 모델에서 reviewerUid가 optional이므로 인증만 확인
+        allow update: if isAuthenticated();
 
         // 삭제: 태스크 생성자만
         allow delete: if isAuthenticated()

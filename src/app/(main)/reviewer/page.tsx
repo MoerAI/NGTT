@@ -3,56 +3,92 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/hooks/useAuth';
-import { useTask } from '@/lib/hooks/useTask';
+import { useTaskProgress } from '@/lib/hooks/useTask';
+import { subscribeToGroupTasks } from '@/lib/firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { ProgressBar } from '@/components/common/ProgressBar';
-import type { Task, TaskProgress } from '@/lib/types';
+import type { Task } from '@/lib/types';
+
+function TaskCardWithProgress({ task, onClick }: { task: Task; onClick: () => void }) {
+  const { progress } = useTaskProgress(task.id);
+  return (
+    <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={onClick}>
+      <CardHeader className="pb-3">
+        <div className="flex items-center gap-2">
+          <CardTitle className="text-lg">{task.name}</CardTitle>
+          {task.isRejectionTask && (
+            <Badge variant="destructive" className="text-xs">반려 모음</Badge>
+          )}
+        </div>
+        {task.description && (
+          <p className="text-sm text-muted-foreground">{task.description}</p>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {progress && (
+          <>
+            <ProgressBar
+              current={progress.completedRows + progress.passedRows}
+              total={progress.totalRows}
+              label="작업자 진행률"
+            />
+            <ProgressBar
+              current={progress.confirmedRows}
+              total={progress.completedRows}
+              label="검수 진행률"
+            />
+            <div className="flex gap-4 text-xs text-muted-foreground">
+              <span>완료: {progress.completedRows}</span>
+              <span>PASS: {progress.passedRows}</span>
+              <span>승인: {progress.confirmedRows}</span>
+              <span>반려: {progress.rejectedRows}</span>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function ReviewerDashboardPage() {
   const { user, groups } = useAuth();
-  const { getGroupTasks, getTaskProgress } = useTask();
   const router = useRouter();
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [progresses, setProgresses] = useState<Record<string, TaskProgress>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user || groups.length === 0) return;
+    if (!user || groups.length === 0) { setLoading(false); return; }
 
-    const loadTasks = async () => {
-      const reviewerGroupIds = groups
-        .filter((g) => g.members.some((m) => m.uid === user.uid && m.roles.includes('reviewer')))
-        .map((g) => g.id);
+    const reviewerGroupIds = groups
+      .filter((g) => g.members.some((m) => m.uid === user.uid && m.roles.includes('reviewer')))
+      .map((g) => g.id);
 
-      const allTasks: Task[] = [];
-      const seen = new Set<string>();
+    if (reviewerGroupIds.length === 0) { setTasks([]); setLoading(false); return; }
 
-      await Promise.all(
-        reviewerGroupIds.map(async (groupId) => {
-          const groupTasks = await getGroupTasks(groupId);
-          for (const task of groupTasks) {
+    const unsubscribes: (() => void)[] = [];
+    const groupTasksMap: Record<string, Task[]> = {};
+
+    for (const groupId of reviewerGroupIds) {
+      const unsub = subscribeToGroupTasks(groupId, (updatedTasks) => {
+        groupTasksMap[groupId] = updatedTasks;
+        const allTasks: Task[] = [];
+        const seen = new Set<string>();
+        for (const gTasks of Object.values(groupTasksMap)) {
+          for (const task of gTasks) {
             if (!seen.has(task.id)) {
               seen.add(task.id);
               allTasks.push(task);
             }
           }
-        })
-      );
+        }
+        setTasks(allTasks);
+        setLoading(false);
+      });
+      unsubscribes.push(unsub);
+    }
 
-      setTasks(allTasks);
-
-      const progressMap: Record<string, TaskProgress> = {};
-      await Promise.all(
-        allTasks.map(async (task) => {
-          const progress = await getTaskProgress(task.id);
-          if (progress) progressMap[task.id] = progress;
-        })
-      );
-      setProgresses(progressMap);
-      setLoading(false);
-    };
-
-    loadTasks();
+    return () => { unsubscribes.forEach((u) => u()); };
   }, [user, groups]);
 
   if (loading) {
@@ -75,45 +111,13 @@ export default function ReviewerDashboardPage() {
         </Card>
       ) : (
         <div className="grid gap-4">
-          {tasks.map((task) => {
-            const progress = progresses[task.id];
-            return (
-              <Card
-                key={task.id}
-                className="cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => router.push(`/reviewer/tasks/${task.id}`)}
-              >
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg">{task.name}</CardTitle>
-                  {task.description && (
-                    <p className="text-sm text-muted-foreground">{task.description}</p>
-                  )}
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {progress && (
-                    <>
-                      <ProgressBar
-                        current={progress.completedRows + progress.passedRows}
-                        total={progress.totalRows}
-                        label="작업자 진행률"
-                      />
-                      <ProgressBar
-                        current={progress.confirmedRows}
-                        total={progress.completedRows}
-                        label="검수 진행률"
-                      />
-                      <div className="flex gap-4 text-xs text-muted-foreground">
-                        <span>완료: {progress.completedRows}</span>
-                        <span>PASS: {progress.passedRows}</span>
-                        <span>승인: {progress.confirmedRows}</span>
-                        <span>반려: {progress.rejectedRows}</span>
-                      </div>
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
+          {tasks.map((task) => (
+            <TaskCardWithProgress
+              key={task.id}
+              task={task}
+              onClick={() => router.push(`/reviewer/tasks/${task.id}`)}
+            />
+          ))}
         </div>
       )}
     </div>

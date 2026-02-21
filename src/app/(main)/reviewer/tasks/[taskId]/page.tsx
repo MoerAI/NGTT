@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { getTask } from '@/lib/firebase/firestore';
+import { rejectRowAndCopyToRejectionTask } from '@/lib/firebase/firestore';
 import { useRows } from '@/lib/hooks/useRows';
+import { useTaskDetail } from '@/lib/hooks/useTask';
+import { useAuth } from '@/lib/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
@@ -12,21 +14,18 @@ import { Separator } from '@/components/ui/separator';
 import { ProgressBar } from '@/components/common/ProgressBar';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, ArrowRight, Check, X } from 'lucide-react';
-import type { Task, TaskRow } from '@/lib/types';
+import type { TaskRow } from '@/lib/types';
 
 export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId: string }> }) {
   const { taskId } = use(params);
-  const [task, setTask] = useState<Task | null>(null);
-  const { rows, loading, reviewRow } = useRows(taskId, true);
+  const { user } = useAuth();
+  const { task } = useTaskDetail(taskId);
+  const { rows, loading: rowsLoading, reviewRow, reviewRejectionRow } = useRows(taskId);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [reviewComment, setReviewComment] = useState('');
   const [processing, setProcessing] = useState(false);
   const [jumpInput, setJumpInput] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'completed' | 'passed'>('all');
-
-  useEffect(() => {
-    getTask(taskId).then(setTask);
-  }, [taskId]);
 
   const filteredRows = filterMode === 'all'
     ? rows
@@ -50,9 +49,16 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
   const confirmedCount = rows.filter((r) => r.reviewStatus === 'confirmed').length;
 
   const handleConfirm = async () => {
-    if (!currentRow) return;
+    if (!currentRow || !task) return;
     setProcessing(true);
-    const success = await reviewRow(currentRow.id, 'confirmed');
+
+    let success: boolean;
+    if (task.isRejectionTask && task.parentTaskId && currentRow.sourceRowId) {
+      success = await reviewRejectionRow(currentRow.id, 'confirmed', task.parentTaskId, currentRow.sourceRowId);
+    } else {
+      success = await reviewRow(currentRow.id, 'confirmed');
+    }
+
     if (success) {
       toast.success(`Row ${currentRow.index + 1} 승인 완료`);
       if (currentIndex < filteredRows.length - 1) {
@@ -63,19 +69,27 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
   };
 
   const handleReject = async () => {
-    if (!currentRow) return;
+    if (!currentRow || !task || !user) return;
     if (!reviewComment.trim()) {
       toast.error('반려 코멘트를 입력해주세요.');
       return;
     }
     setProcessing(true);
-    const success = await reviewRow(currentRow.id, 'rejected', reviewComment.trim());
-    if (success) {
+
+    try {
+      if (task.isRejectionTask && task.parentTaskId && currentRow.sourceRowId) {
+        await reviewRejectionRow(currentRow.id, 'rejected', task.parentTaskId, currentRow.sourceRowId, reviewComment.trim());
+      } else {
+        await rejectRowAndCopyToRejectionTask(taskId, currentRow.id, reviewComment.trim(), task, user.uid);
+      }
       toast.success(`Row ${currentRow.index + 1} 반려 완료`);
       if (currentIndex < filteredRows.length - 1) {
         setCurrentIndex(currentIndex + 1);
       }
+    } catch {
+      toast.error('반려 처리에 실패했습니다.');
     }
+
     setProcessing(false);
   };
 
@@ -109,7 +123,7 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
     setCurrentIndex(0);
   };
 
-  if (loading || !task) {
+  if (rowsLoading || !task) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
@@ -143,7 +157,12 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
     <div className="max-w-4xl mx-auto">
       <div className="flex items-center justify-between mb-3">
         <div>
-          <h1 className="text-xl font-bold">{task.name}</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold">{task.name}</h1>
+            {task.isRejectionTask && (
+              <Badge variant="destructive" className="text-xs">반려 모음</Badge>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground">검수 화면</p>
         </div>
       </div>

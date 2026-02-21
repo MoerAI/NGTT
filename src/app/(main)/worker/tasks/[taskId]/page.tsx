@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
-import { getTask } from '@/lib/firebase/firestore';
+import { useEffect, useState, useMemo, use } from 'react';
+import { useTaskDetail } from '@/lib/hooks/useTask';
 import { useRows } from '@/lib/hooks/useRows';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,20 +14,21 @@ import { Separator } from '@/components/ui/separator';
 import { ProgressBar } from '@/components/common/ProgressBar';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, SkipForward, ArrowRight } from 'lucide-react';
-import type { Task, ColumnConfig } from '@/lib/types';
+import type { ColumnConfig } from '@/lib/types';
 
 export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: string }> }) {
   const { taskId } = use(params);
-  const [task, setTask] = useState<Task | null>(null);
-  const { rows, loading, saveRow, passRow } = useRows(taskId, true);
+  const { task } = useTaskDetail(taskId);
+  const { rows: allRows, loading: rowsLoading, saveRow, passRow, saveRejectionRow } = useRows(taskId);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [writeValues, setWriteValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [jumpInput, setJumpInput] = useState('');
 
-  useEffect(() => {
-    getTask(taskId).then(setTask);
-  }, [taskId]);
+  const rows = useMemo(() => {
+    if (task?.isRejectionTask) return allRows;
+    return allRows.filter((r) => r.reviewStatus !== 'rejected');
+  }, [allRows, task?.isRejectionTask]);
 
   const currentRow = rows[currentIndex];
 
@@ -80,7 +81,13 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
     if (!currentRow || !validateWriteData()) return;
     setSaving(true);
 
-    const success = await saveRow(currentRow.id, writeValues);
+    let success: boolean;
+    if (task?.isRejectionTask && task.parentTaskId && currentRow.sourceRowId) {
+      success = await saveRejectionRow(currentRow.id, writeValues, task.parentTaskId, currentRow.sourceRowId);
+    } else {
+      success = await saveRow(currentRow.id, writeValues);
+    }
+
     if (success) {
       toast.success('저장되었습니다.');
       if (currentIndex < rows.length - 1) {
@@ -125,7 +132,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
     }
   };
 
-  if (loading || !task) {
+  if (rowsLoading || !task) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
@@ -165,7 +172,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
         )}
       </div>
 
-      {currentRow?.reviewStatus === 'rejected' && currentRow.reviewComment && (
+      {currentRow?.reviewComment && (currentRow.reviewStatus === 'rejected' || task.isRejectionTask) && (
         <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 mb-3">
           <p className="text-sm text-red-700 font-semibold">검수자 코멘트:</p>
           <p className="text-sm text-red-800 mt-1">{currentRow.reviewComment}</p>

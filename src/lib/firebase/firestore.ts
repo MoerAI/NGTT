@@ -23,6 +23,7 @@ import type {
   GroupMember,
   Task,
   TaskRow,
+  TaskStatus,
   ColumnConfig,
   TaskProgress,
   Role,
@@ -302,10 +303,8 @@ export async function updateRowReviewStatus(
     updateData.reviewComment = reviewComment;
   }
 
-  // If rejected, reset workerStatus to 'pending' for re-work
-  if (reviewStatus === 'rejected') {
-    updateData.workerStatus = 'pending';
-  }
+  // Rejected rows are handled via the rejection task workflow.
+  // Do NOT reset workerStatus here — the rejection task manages re-work.
 
   await updateDoc(doc(db, 'tasks', taskId, 'rows', rowId), updateData);
 }
@@ -380,4 +379,218 @@ export function subscribeToTaskRows(
     const rows = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as TaskRow));
     callback(rows);
   });
+}
+
+export function subscribeToGroup(
+  groupId: string,
+  callback: (group: Group | null) => void
+): () => void {
+  return onSnapshot(doc(db, 'groups', groupId), (snap) => {
+    if (!snap.exists()) { callback(null); return; }
+    callback({ id: snap.id, ...snap.data() } as Group);
+  });
+}
+
+export function subscribeToUserGroups(
+  uid: string,
+  callback: (groups: Group[]) => void
+): () => void {
+  return onSnapshot(query(collection(db, 'groups')), (snapshot) => {
+    const groups: Group[] = [];
+    snapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+      const members = data.members as GroupMember[];
+      if (members.some((m) => m.uid === uid)) {
+        groups.push({ id: docSnap.id, ...data } as Group);
+      }
+    });
+    callback(groups);
+  });
+}
+
+export function subscribeToTask(
+  taskId: string,
+  callback: (task: Task | null) => void
+): () => void {
+  return onSnapshot(doc(db, 'tasks', taskId), (snap) => {
+    if (!snap.exists()) { callback(null); return; }
+    callback({ id: snap.id, ...snap.data() } as Task);
+  });
+}
+
+export function subscribeToGroupTasks(
+  groupId: string,
+  callback: (tasks: Task[]) => void
+): () => void {
+  const q = query(collection(db, 'tasks'), where('groupId', '==', groupId));
+  return onSnapshot(q, (snapshot) => {
+    const tasks = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Task));
+    tasks.sort((a, b) => {
+      const aTime = a.createdAt?.toMillis?.() ?? 0;
+      const bTime = b.createdAt?.toMillis?.() ?? 0;
+      return bTime - aTime;
+    });
+    callback(tasks);
+  });
+}
+
+export function subscribeToUserTasks(
+  uid: string,
+  callback: (tasks: Task[]) => void
+): () => void {
+  const q = query(collection(db, 'tasks'), where('workerUid', '==', uid));
+  return onSnapshot(q, (snapshot) => {
+    const tasks = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Task));
+    callback(tasks);
+  });
+}
+
+// ============================================================
+// Rejection Task Workflow
+// ============================================================
+
+export async function createOrGetRejectionTask(
+  originalTask: Task,
+  reviewerUid: string
+): Promise<string> {
+  const q = query(
+    collection(db, 'tasks'),
+    where('parentTaskId', '==', originalTask.id),
+    where('isRejectionTask', '==', true)
+  );
+  const snap = await getDocs(q);
+
+  if (!snap.empty) return snap.docs[0].id;
+
+  const rejectionData = removeUndefined({
+    groupId: originalTask.groupId,
+    name: `${originalTask.name}_반려 모음`,
+    description: `[${originalTask.name}]에서 반려된 항목 모음`,
+    csvFileName: originalTask.csvFileName,
+    columns: originalTask.columns,
+    workerUid: originalTask.workerUid,
+    totalRows: 0,
+    status: 'active' as TaskStatus,
+    createdBy: reviewerUid,
+    parentTaskId: originalTask.id,
+    isRejectionTask: true,
+  } as Record<string, unknown>);
+
+  const ref = await addDoc(collection(db, 'tasks'), {
+    ...rejectionData,
+    createdAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+export async function rejectRowAndCopyToRejectionTask(
+  originalTaskId: string,
+  rowId: string,
+  comment: string,
+  originalTask: Task,
+  reviewerUid: string
+): Promise<string> {
+  const rejectionTaskId = await createOrGetRejectionTask(originalTask, reviewerUid);
+
+  const originalRow = await getTaskRow(originalTaskId, rowId);
+  if (!originalRow) throw new Error('Row를 찾을 수 없습니다.');
+
+  const batch = writeBatch(db);
+
+  batch.update(doc(db, 'tasks', originalTaskId, 'rows', rowId), {
+    reviewStatus: 'rejected',
+    reviewComment: comment,
+    updatedAt: serverTimestamp(),
+  });
+
+  const existingQ = query(
+    collection(db, 'tasks', rejectionTaskId, 'rows'),
+    where('sourceRowId', '==', rowId)
+  );
+  const existingSnap = await getDocs(existingQ);
+
+  if (existingSnap.empty) {
+    const newRowRef = doc(collection(db, 'tasks', rejectionTaskId, 'rows'));
+    batch.set(newRowRef, {
+      index: originalRow.index,
+      readData: originalRow.readData,
+      writeData: originalRow.writeData,
+      workerStatus: 'pending',
+      reviewStatus: 'pending',
+      reviewComment: comment,
+      sourceRowId: rowId,
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.update(doc(db, 'tasks', rejectionTaskId), {
+      totalRows: (await getTaskRows(rejectionTaskId)).length + 1,
+    });
+  } else {
+    const existingRowId = existingSnap.docs[0].id;
+    batch.update(doc(db, 'tasks', rejectionTaskId, 'rows', existingRowId), {
+      writeData: originalRow.writeData,
+      workerStatus: 'pending',
+      reviewStatus: 'pending',
+      reviewComment: comment,
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  await batch.commit();
+  return rejectionTaskId;
+}
+
+export async function saveRejectionTaskRow(
+  rejectionTaskId: string,
+  rowId: string,
+  writeData: Record<string, string>,
+  originalTaskId: string,
+  sourceRowId: string
+): Promise<void> {
+  const batch = writeBatch(db);
+
+  batch.update(doc(db, 'tasks', rejectionTaskId, 'rows', rowId), {
+    writeData,
+    workerStatus: 'completed',
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.update(doc(db, 'tasks', originalTaskId, 'rows', sourceRowId), {
+    writeData,
+    workerStatus: 'completed',
+    reviewStatus: 'pending',
+    updatedAt: serverTimestamp(),
+  });
+
+  await batch.commit();
+}
+
+export async function reviewRejectionTaskRow(
+  rejectionTaskId: string,
+  rowId: string,
+  status: 'confirmed' | 'rejected',
+  originalTaskId: string,
+  sourceRowId: string,
+  comment?: string
+): Promise<void> {
+  const batch = writeBatch(db);
+
+  const rejectionUpdate: Record<string, unknown> = {
+    reviewStatus: status,
+    updatedAt: serverTimestamp(),
+  };
+  if (comment !== undefined) rejectionUpdate.reviewComment = comment;
+  batch.update(doc(db, 'tasks', rejectionTaskId, 'rows', rowId), rejectionUpdate);
+
+  const originalUpdate: Record<string, unknown> = {
+    reviewStatus: status,
+    updatedAt: serverTimestamp(),
+  };
+  if (comment !== undefined) originalUpdate.reviewComment = comment;
+  if (status === 'confirmed') {
+    originalUpdate.workerStatus = 'completed';
+  }
+  batch.update(doc(db, 'tasks', originalTaskId, 'rows', sourceRowId), originalUpdate);
+
+  await batch.commit();
 }

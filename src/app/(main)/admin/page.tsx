@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/hooks/useAuth';
-import { useTask } from '@/lib/hooks/useTask';
+import { useGroupTasks, useTaskProgress } from '@/lib/hooks/useTask';
 import { useGroup } from '@/lib/hooks/useGroup';
 import { getAdminGroup } from '@/lib/utils/roleUtils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,46 +13,73 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ProgressBar } from '@/components/common/ProgressBar';
 import { Plus, Users } from 'lucide-react';
-import type { Task, TaskProgress } from '@/lib/types';
+import type { Task } from '@/lib/types';
+
+function TaskCardWithProgress({ task, onClick }: { task: Task; onClick: () => void }) {
+  const { progress } = useTaskProgress(task.id);
+
+  const statusLabel: Record<string, string> = {
+    active: '진행중',
+    completed: '작업완료',
+    under_review: '검수중',
+    approved: '승인완료',
+  };
+
+  const statusVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+    active: 'default',
+    completed: 'secondary',
+    under_review: 'outline',
+    approved: 'default',
+  };
+
+  return (
+    <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={onClick}>
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-lg">{task.name}</CardTitle>
+          <Badge variant={statusVariant[task.status]}>
+            {statusLabel[task.status]}
+          </Badge>
+        </div>
+        {task.description && (
+          <p className="text-sm text-muted-foreground">{task.description}</p>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {progress && (
+          <>
+            <ProgressBar
+              current={progress.completedRows + progress.passedRows}
+              total={progress.totalRows}
+              label="작업 진행률"
+            />
+            <ProgressBar
+              current={progress.confirmedRows}
+              total={progress.completedRows}
+              label="검수 진행률"
+            />
+          </>
+        )}
+        <div className="flex gap-4 text-xs text-muted-foreground">
+          <span>총 {task.totalRows}행</span>
+          <span>파일: {task.csvFileName}</span>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function AdminDashboardPage() {
   const { user, groups } = useAuth();
-  const { getGroupTasks, getTaskProgress } = useTask();
   const { createGroup, loading: groupLoading } = useGroup();
   const router = useRouter();
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [progresses, setProgresses] = useState<Record<string, TaskProgress>>({});
-  const [loading, setLoading] = useState(true);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
 
   const adminGroup = user ? getAdminGroup(groups, user.uid) : null;
+  const { tasks, loading: tasksLoading } = useGroupTasks(adminGroup?.id ?? null);
 
-  useEffect(() => {
-    if (!adminGroup) {
-      setLoading(false);
-      return;
-    }
-
-    const loadTasks = async () => {
-      const groupTasks = await getGroupTasks(adminGroup.id);
-      setTasks(groupTasks);
-
-      const progressMap: Record<string, TaskProgress> = {};
-      await Promise.all(
-        groupTasks.map(async (task) => {
-          const progress = await getTaskProgress(task.id);
-          if (progress) progressMap[task.id] = progress;
-        })
-      );
-      setProgresses(progressMap);
-      setLoading(false);
-    };
-
-    loadTasks();
-  }, [adminGroup]);
-
-  if (loading) {
+  if (tasksLoading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
@@ -110,20 +137,6 @@ export default function AdminDashboardPage() {
     );
   }
 
-  const statusLabel: Record<string, string> = {
-    active: '진행중',
-    completed: '작업완료',
-    under_review: '검수중',
-    approved: '승인완료',
-  };
-
-  const statusVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-    active: 'default',
-    completed: 'secondary',
-    under_review: 'outline',
-    approved: 'default',
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -155,48 +168,13 @@ export default function AdminDashboardPage() {
         </Card>
       ) : (
         <div className="grid gap-4">
-          {tasks.map((task) => {
-            const progress = progresses[task.id];
-            return (
-              <Card
-                key={task.id}
-                className="cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => router.push(`/admin/tasks/${task.id}`)}
-              >
-                <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-lg">{task.name}</CardTitle>
-                    <Badge variant={statusVariant[task.status]}>
-                      {statusLabel[task.status]}
-                    </Badge>
-                  </div>
-                  {task.description && (
-                    <p className="text-sm text-muted-foreground">{task.description}</p>
-                  )}
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {progress && (
-                    <>
-                      <ProgressBar
-                        current={progress.completedRows + progress.passedRows}
-                        total={progress.totalRows}
-                        label="작업 진행률"
-                      />
-                      <ProgressBar
-                        current={progress.confirmedRows}
-                        total={progress.completedRows}
-                        label="검수 진행률"
-                      />
-                    </>
-                  )}
-                  <div className="flex gap-4 text-xs text-muted-foreground">
-                    <span>총 {task.totalRows}행</span>
-                    <span>파일: {task.csvFileName}</span>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
+          {tasks.map((task) => (
+            <TaskCardWithProgress
+              key={task.id}
+              task={task}
+              onClick={() => router.push(`/admin/tasks/${task.id}`)}
+            />
+          ))}
         </div>
       )}
     </div>

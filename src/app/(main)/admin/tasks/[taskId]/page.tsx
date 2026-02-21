@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
+import { useState, useMemo, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { getTask, getTaskProgress, getTaskRows, deleteTask } from '@/lib/firebase/firestore';
+import { deleteTask } from '@/lib/firebase/firestore';
+import { useTaskDetail } from '@/lib/hooks/useTask';
+import { useRows } from '@/lib/hooks/useRows';
 import { generateCsv, downloadCsv } from '@/lib/utils/csvParser';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,36 +12,38 @@ import { Badge } from '@/components/ui/badge';
 import { ProgressBar } from '@/components/common/ProgressBar';
 import { Download, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { Task, TaskProgress } from '@/lib/types';
+import type { TaskProgress } from '@/lib/types';
 
 export default function TaskDetailPage({ params }: { params: Promise<{ taskId: string }> }) {
   const { taskId } = use(params);
   const router = useRouter();
-  const [task, setTask] = useState<Task | null>(null);
-  const [progress, setProgress] = useState<TaskProgress | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { task } = useTaskDetail(taskId);
+  const { rows } = useRows(taskId);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  useEffect(() => {
-    const loadData = async () => {
-      const [taskData, progressData] = await Promise.all([
-        getTask(taskId),
-        getTaskProgress(taskId),
-      ]);
-      setTask(taskData);
-      setProgress(progressData);
-      setLoading(false);
-    };
-    loadData();
-  }, [taskId]);
+  const progress: TaskProgress = useMemo(() => {
+    const p: TaskProgress = { totalRows: rows.length, completedRows: 0, passedRows: 0, pendingRows: 0, confirmedRows: 0, rejectedRows: 0, pendingReviewRows: 0 };
+    for (const row of rows) {
+      switch (row.workerStatus) {
+        case 'completed': p.completedRows++; break;
+        case 'passed': p.passedRows++; break;
+        case 'pending': p.pendingRows++; break;
+      }
+      switch (row.reviewStatus) {
+        case 'confirmed': p.confirmedRows++; break;
+        case 'rejected': p.rejectedRows++; break;
+        case 'pending': if (row.workerStatus === 'completed') p.pendingReviewRows++; break;
+      }
+    }
+    return p;
+  }, [rows]);
 
   const handleExport = async () => {
     if (!task) return;
 
     try {
-      const allRows = await getTaskRows(taskId);
-      const reviewedRows = allRows.filter((r) => r.reviewStatus !== 'pending');
+      const reviewedRows = rows.filter((r) => r.reviewStatus !== 'pending');
 
       if (reviewedRows.length === 0) {
         toast.error('검수 완료된 데이터가 없습니다.');
@@ -87,16 +91,12 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
     setDeleting(false);
   };
 
-  if (loading) {
+  if (!task) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       </div>
     );
-  }
-
-  if (!task || !progress) {
-    return <p className="text-center text-muted-foreground py-12">Task를 찾을 수 없습니다.</p>;
   }
 
   const statusLabel: Record<string, string> = {

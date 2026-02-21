@@ -1,43 +1,47 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/hooks/useAuth';
-import { useTask } from '@/lib/hooks/useTask';
+import { useUserTasks, useTaskProgress } from '@/lib/hooks/useTask';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { ProgressBar } from '@/components/common/ProgressBar';
-import type { Task, TaskProgress } from '@/lib/types';
+import type { Task } from '@/lib/types';
+
+function TaskCardWithProgress({ task, onClick }: { task: Task; onClick: () => void }) {
+  const { progress } = useTaskProgress(task.id);
+  return (
+    <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={onClick}>
+      <CardHeader className="pb-3">
+        <div className="flex items-center gap-2">
+          <CardTitle className="text-lg">{task.name}</CardTitle>
+          {task.isRejectionTask && (
+            <Badge variant="destructive" className="text-xs">반려 모음</Badge>
+          )}
+        </div>
+        {task.description && (
+          <p className="text-sm text-muted-foreground">{task.description}</p>
+        )}
+      </CardHeader>
+      <CardContent>
+        {progress && (
+          <ProgressBar
+            current={progress.completedRows + progress.passedRows}
+            total={progress.totalRows}
+            label="내 작업 진행률"
+          />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function WorkerDashboardPage() {
   const { user } = useAuth();
-  const { getUserTasks, getTaskProgress } = useTask();
+  const { tasks, loading: tasksLoading } = useUserTasks(user?.uid ?? null);
   const router = useRouter();
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [progresses, setProgresses] = useState<Record<string, TaskProgress>>({});
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (!user) return;
-
-    const loadTasks = async () => {
-      const workerTasks = await getUserTasks(user.uid);
-      setTasks(workerTasks);
-
-      const progressMap: Record<string, TaskProgress> = {};
-      await Promise.all(
-        workerTasks.map(async (task) => {
-          const progress = await getTaskProgress(task.id);
-          if (progress) progressMap[task.id] = progress;
-        })
-      );
-      setProgresses(progressMap);
-      setLoading(false);
-    };
-
-    loadTasks();
-  }, [user]);
-
-  if (loading) {
+  if (tasksLoading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
@@ -57,32 +61,13 @@ export default function WorkerDashboardPage() {
         </Card>
       ) : (
         <div className="grid gap-4">
-          {tasks.map((task) => {
-            const progress = progresses[task.id];
-            return (
-              <Card
-                key={task.id}
-                className="cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => router.push(`/worker/tasks/${task.id}`)}
-              >
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-lg">{task.name}</CardTitle>
-                  {task.description && (
-                    <p className="text-sm text-muted-foreground">{task.description}</p>
-                  )}
-                </CardHeader>
-                <CardContent>
-                  {progress && (
-                    <ProgressBar
-                      current={progress.completedRows + progress.passedRows}
-                      total={progress.totalRows}
-                      label="내 작업 진행률"
-                    />
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
+          {tasks.map((task) => (
+            <TaskCardWithProgress
+              key={task.id}
+              task={task}
+              onClick={() => router.push(`/worker/tasks/${task.id}`)}
+            />
+          ))}
         </div>
       )}
     </div>

@@ -3,17 +3,16 @@
 import { useState, useCallback } from 'react';
 import {
   createGroup,
-  getGroup,
   addMemberToGroup,
   removeMemberFromGroup,
   updateMemberRoles,
   findUserByEmail,
 } from '@/lib/firebase/firestore';
 import { useAuth } from './useAuth';
-import type { Group, GroupMember, Role } from '@/lib/types';
+import type { GroupMember, Role } from '@/lib/types';
 
 export function useGroup() {
-  const { user, profile, refreshUserData } = useAuth();
+  const { user, profile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +22,6 @@ export function useGroup() {
     setError(null);
     try {
       const groupId = await createGroup(name, user.uid, profile.email, profile.displayName);
-      await refreshUserData();
       return groupId;
     } catch (err) {
       setError(err instanceof Error ? err.message : '그룹 생성에 실패했습니다.');
@@ -31,7 +29,7 @@ export function useGroup() {
     } finally {
       setLoading(false);
     }
-  }, [user, profile, refreshUserData]);
+  }, [user, profile]);
 
   const handleInviteMember = useCallback(async (
     groupId: string,
@@ -55,7 +53,6 @@ export function useGroup() {
       };
 
       await addMemberToGroup(groupId, member);
-      await refreshUserData();
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : '멤버 초대에 실패했습니다.');
@@ -63,7 +60,7 @@ export function useGroup() {
     } finally {
       setLoading(false);
     }
-  }, [refreshUserData]);
+  }, []);
 
   const handleRemoveMember = useCallback(async (
     groupId: string,
@@ -73,7 +70,6 @@ export function useGroup() {
     setError(null);
     try {
       await removeMemberFromGroup(groupId, memberUid);
-      await refreshUserData();
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : '멤버 제거에 실패했습니다.');
@@ -81,7 +77,7 @@ export function useGroup() {
     } finally {
       setLoading(false);
     }
-  }, [refreshUserData]);
+  }, []);
 
   const handleUpdateRoles = useCallback(async (
     groupId: string,
@@ -92,7 +88,6 @@ export function useGroup() {
     setError(null);
     try {
       await updateMemberRoles(groupId, memberUid, roles);
-      await refreshUserData();
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : '역할 변경에 실패했습니다.');
@@ -100,7 +95,7 @@ export function useGroup() {
     } finally {
       setLoading(false);
     }
-  }, [refreshUserData]);
+  }, []);
 
   return {
     loading,

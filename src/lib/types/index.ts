@@ -68,6 +68,10 @@ export interface Task {
   status: TaskStatus;
   createdBy: string;
   createdAt: Timestamp;
+  /** Rejection task → references original task ID */
+  parentTaskId?: string;
+  /** true when this task is a rejection collection task */
+  isRejectionTask?: boolean;
 }
 
 // --- Row ---
@@ -83,6 +87,8 @@ export interface TaskRow {
   reviewStatus: ReviewStatus;
   reviewComment?: string;
   updatedAt: Timestamp;
+  /** Rejection task row → references original row ID in parent task */
+  sourceRowId?: string;
 }
 
 // --- Progress Stats ---
