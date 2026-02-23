@@ -378,6 +378,8 @@ export function subscribeToTaskRows(
   return onSnapshot(q, (snapshot) => {
     const rows = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as TaskRow));
     callback(rows);
+  }, (error) => {
+    console.error(`[subscribeToTaskRows] taskId=${taskId}:`, error);
   });
 }
 
@@ -388,6 +390,8 @@ export function subscribeToGroup(
   return onSnapshot(doc(db, 'groups', groupId), (snap) => {
     if (!snap.exists()) { callback(null); return; }
     callback({ id: snap.id, ...snap.data() } as Group);
+  }, (error) => {
+    console.error(`[subscribeToGroup] groupId=${groupId}:`, error);
   });
 }
 
@@ -405,6 +409,8 @@ export function subscribeToUserGroups(
       }
     });
     callback(groups);
+  }, (error) => {
+    console.error(`[subscribeToUserGroups] uid=${uid}:`, error);
   });
 }
 
@@ -415,6 +421,8 @@ export function subscribeToTask(
   return onSnapshot(doc(db, 'tasks', taskId), (snap) => {
     if (!snap.exists()) { callback(null); return; }
     callback({ id: snap.id, ...snap.data() } as Task);
+  }, (error) => {
+    console.error(`[subscribeToTask] taskId=${taskId}:`, error);
   });
 }
 
@@ -431,6 +439,8 @@ export function subscribeToGroupTasks(
       return bTime - aTime;
     });
     callback(tasks);
+  }, (error) => {
+    console.error(`[subscribeToGroupTasks] groupId=${groupId}:`, error);
   });
 }
 
@@ -442,6 +452,8 @@ export function subscribeToUserTasks(
   return onSnapshot(q, (snapshot) => {
     const tasks = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Task));
     callback(tasks);
+  }, (error) => {
+    console.error(`[subscribeToUserTasks] uid=${uid}:`, error);
   });
 }
 

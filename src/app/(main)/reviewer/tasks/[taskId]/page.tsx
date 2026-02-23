@@ -64,6 +64,8 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
       if (currentIndex < filteredRows.length - 1) {
         setCurrentIndex(currentIndex + 1);
       }
+    } else {
+      toast.error('승인 처리에 실패했습니다.');
     }
     setProcessing(false);
   };
