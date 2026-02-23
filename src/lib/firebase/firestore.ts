@@ -78,7 +78,7 @@ export async function getUserGroups(uid: string): Promise<Group[]> {
 
     return groups;
   } catch (err) {
-    console.warn('Firestore 그룹 조회 실패:', err);
+    console.warn('Failed to fetch groups from Firestore:', err);
     return [];
   }
 }
@@ -88,7 +88,7 @@ export async function addMemberToGroup(
   member: GroupMember
 ): Promise<void> {
   const group = await getGroup(groupId);
-  if (!group) throw new Error('그룹을 찾을 수 없습니다.');
+  if (!group) throw new Error('Group not found.');
 
   // Check if member already exists
   const existingIdx = group.members.findIndex((m) => m.uid === member.uid);
@@ -108,7 +108,7 @@ export async function addMemberToGroup(
 
 export async function removeMemberFromGroup(groupId: string, memberUid: string): Promise<void> {
   const group = await getGroup(groupId);
-  if (!group) throw new Error('그룹을 찾을 수 없습니다.');
+  if (!group) throw new Error('Group not found.');
 
   const updatedMembers = group.members.filter((m) => m.uid !== memberUid);
   await updateDoc(doc(db, 'groups', groupId), { members: updatedMembers });
@@ -120,7 +120,7 @@ export async function updateMemberRoles(
   roles: Role[]
 ): Promise<void> {
   const group = await getGroup(groupId);
-  if (!group) throw new Error('그룹을 찾을 수 없습니다.');
+  if (!group) throw new Error('Group not found.');
 
   const updatedMembers = group.members.map((m) =>
     m.uid === memberUid ? { ...m, roles } : m
@@ -476,8 +476,8 @@ export async function createOrGetRejectionTask(
 
   const rejectionData = removeUndefined({
     groupId: originalTask.groupId,
-    name: `${originalTask.name}_반려 모음`,
-    description: `[${originalTask.name}]에서 반려된 항목 모음`,
+    name: `${originalTask.name}_Rejections`,
+    description: `Collection of rejected items from [${originalTask.name}]`,
     csvFileName: originalTask.csvFileName,
     columns: originalTask.columns,
     workerUid: originalTask.workerUid,
@@ -505,7 +505,7 @@ export async function rejectRowAndCopyToRejectionTask(
   const rejectionTaskId = await createOrGetRejectionTask(originalTask, reviewerUid);
 
   const originalRow = await getTaskRow(originalTaskId, rowId);
-  if (!originalRow) throw new Error('Row를 찾을 수 없습니다.');
+  if (!originalRow) throw new Error('Row not found.');
 
   const batch = writeBatch(db);
 

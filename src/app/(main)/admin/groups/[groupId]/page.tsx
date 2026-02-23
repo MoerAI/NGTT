@@ -36,13 +36,13 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
 
   const handleInvite = async () => {
     if (!inviteEmail.trim()) {
-      toast.error('이메일을 입력하세요.');
+      toast.error('Please enter an email.');
       return;
     }
 
     const success = await inviteMember(groupId, inviteEmail.trim(), [inviteRole]);
     if (success) {
-      toast.success(`${inviteEmail}을(를) ${inviteRole === 'worker' ? '작업자' : '검수자'}로 초대했습니다.`);
+      toast.success(`Invited ${inviteEmail} as ${inviteRole === 'worker' ? 'Worker' : 'Reviewer'}.`);
       setInviteEmail('');
       setDialogOpen(false);
     } else if (error) {
@@ -51,10 +51,10 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
   };
 
   const handleRemove = async (memberUid: string, memberName: string) => {
-    if (!confirm(`${memberName}을(를) 그룹에서 제거하시겠습니까?`)) return;
+    if (!confirm(`Remove ${memberName} from the group?`)) return;
     const success = await removeMember(groupId, memberUid);
     if (success) {
-      toast.success(`${memberName}을(를) 그룹에서 제거했습니다.`);
+      toast.success(`Removed ${memberName} from the group.`);
     }
   };
 
@@ -65,7 +65,7 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
     if (hasRole) {
       newRoles = currentRoles.filter((r) => r !== toggleRole);
       if (newRoles.length === 0) {
-        toast.error('최소 1개의 역할이 필요합니다.');
+        toast.error('At least one role is required.');
         return;
       }
     } else {
@@ -74,7 +74,7 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
 
     const success = await updateRoles(groupId, memberUid, newRoles);
     if (success) {
-      toast.success('역할이 변경되었습니다.');
+      toast.success('Roles updated.');
     }
   };
 
@@ -87,20 +87,20 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
   }
 
   if (!group) {
-    return <p className="text-center text-muted-foreground py-12">그룹을 찾을 수 없습니다.</p>;
+    return <p className="text-center text-muted-foreground py-12">Group not found.</p>;
   }
 
   const roleLabel: Record<Role, string> = {
-    admin: '관리자',
-    reviewer: '검수자',
-    worker: '작업자',
+    admin: 'Admin',
+    reviewer: 'Reviewer',
+    worker: 'Worker',
   };
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">그룹 관리</h1>
+          <h1 className="text-2xl font-bold">Manage Group</h1>
           <p className="text-muted-foreground">{group.name}</p>
         </div>
 
@@ -108,37 +108,37 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
           <DialogTrigger asChild>
             <Button>
               <UserPlus className="h-4 w-4 mr-2" />
-              멤버 초대
+              Invite Member
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>멤버 초대</DialogTitle>
+              <DialogTitle>Invite Member</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 pt-4">
               <div className="space-y-2">
-                <Label>이메일</Label>
+                <Label>Email</Label>
                 <Input
                   type="email"
-                  placeholder="초대할 사용자의 이메일"
+                  placeholder="Email of user to invite"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                 />
               </div>
               <div className="space-y-2">
-                <Label>역할</Label>
+                <Label>Role</Label>
                 <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as Role)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="worker">작업자</SelectItem>
-                    <SelectItem value="reviewer">검수자</SelectItem>
+                    <SelectItem value="worker">Worker</SelectItem>
+                    <SelectItem value="reviewer">Reviewer</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <Button onClick={handleInvite} disabled={loading} className="w-full">
-                {loading ? '초대 중...' : '초대하기'}
+                {loading ? 'Inviting...' : 'Invite'}
               </Button>
             </div>
           </DialogContent>
@@ -147,16 +147,16 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
 
       <Card>
         <CardHeader>
-          <CardTitle>멤버 목록 ({group.members.length}명)</CardTitle>
+          <CardTitle>Members ({group.members.length})</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>이름</TableHead>
-                <TableHead>이메일</TableHead>
-                <TableHead>역할</TableHead>
-                <TableHead className="text-right">관리</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -182,7 +182,7 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
                             size="sm"
                             onClick={() => handleToggleRole(member.uid, member.roles, 'reviewer')}
                           >
-                            +검수자
+                            +Reviewer
                           </Button>
                         )}
                         {!member.roles.includes('worker') && (
@@ -191,7 +191,7 @@ export default function GroupManagePage({ params }: { params: Promise<{ groupId:
                             size="sm"
                             onClick={() => handleToggleRole(member.uid, member.roles, 'worker')}
                           >
-                            +작업자
+                            +Worker
                           </Button>
                         )}
                         <Button

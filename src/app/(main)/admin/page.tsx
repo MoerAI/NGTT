@@ -19,10 +19,10 @@ function TaskCardWithProgress({ task, onClick }: { task: Task; onClick: () => vo
   const { progress } = useTaskProgress(task.id);
 
   const statusLabel: Record<string, string> = {
-    active: '진행중',
-    completed: '작업완료',
-    under_review: '검수중',
-    approved: '승인완료',
+    active: 'In Progress',
+    completed: 'Completed',
+    under_review: 'Under Review',
+    approved: 'Approved',
   };
 
   const statusVariant: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
@@ -51,18 +51,18 @@ function TaskCardWithProgress({ task, onClick }: { task: Task; onClick: () => vo
             <ProgressBar
               current={progress.completedRows + progress.passedRows}
               total={progress.totalRows}
-              label="작업 진행률"
+              label="Work Progress"
             />
             <ProgressBar
               current={progress.confirmedRows}
               total={progress.completedRows}
-              label="검수 진행률"
+              label="Review Progress"
             />
           </>
         )}
         <div className="flex gap-4 text-xs text-muted-foreground">
-          <span>총 {task.totalRows}행</span>
-          <span>파일: {task.csvFileName}</span>
+          <span>{task.totalRows} total rows</span>
+          <span>File: {task.csvFileName}</span>
         </div>
       </CardContent>
     </Card>
@@ -99,18 +99,18 @@ export default function AdminDashboardPage() {
   if (!adminGroup) {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold">관리자 대시보드</h1>
+        <h1 className="text-2xl font-bold">Admin Dashboard</h1>
         <Card>
           <CardContent className="py-12 text-center space-y-4">
-            <p className="text-muted-foreground">관리자로 등록된 그룹이 없습니다.</p>
-            <p className="text-sm text-muted-foreground mb-4">새 그룹을 생성하여 시작하세요.</p>
+            <p className="text-muted-foreground">No admin group found.</p>
+            <p className="text-sm text-muted-foreground mb-4">Create a new group to get started.</p>
             {showCreateGroup ? (
               <div className="max-w-sm mx-auto space-y-3">
                 <div className="space-y-2 text-left">
-                  <Label htmlFor="groupName">그룹 이름</Label>
+                  <Label htmlFor="groupName">Group Name</Label>
                   <Input
                     id="groupName"
-                    placeholder="예: NLP 라벨링 팀"
+                    placeholder="e.g. NLP Labeling Team"
                     value={newGroupName}
                     onChange={(e) => setNewGroupName(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleCreateGroup()}
@@ -118,17 +118,17 @@ export default function AdminDashboardPage() {
                 </div>
                 <div className="flex gap-2 justify-center">
                   <Button variant="outline" onClick={() => setShowCreateGroup(false)}>
-                    취소
+                    Cancel
                   </Button>
                   <Button onClick={handleCreateGroup} disabled={groupLoading || !newGroupName.trim()}>
-                    {groupLoading ? '생성 중...' : '생성'}
+                    {groupLoading ? 'Creating...' : 'Create'}
                   </Button>
                 </div>
               </div>
             ) : (
               <Button onClick={() => setShowCreateGroup(true)}>
                 <Plus className="h-4 w-4 mr-2" />
-                새 그룹 생성
+                Create New Group
               </Button>
             )}
           </CardContent>
@@ -141,17 +141,17 @@ export default function AdminDashboardPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">관리자 대시보드</h1>
+          <h1 className="text-2xl font-bold">Admin Dashboard</h1>
           <p className="text-muted-foreground">{adminGroup.name}</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => router.push(`/admin/groups/${adminGroup.id}`)}>
             <Users className="h-4 w-4 mr-2" />
-            그룹 관리
+            Manage Group
           </Button>
           <Button onClick={() => router.push('/admin/tasks/create')}>
             <Plus className="h-4 w-4 mr-2" />
-            Task 생성
+            Create Task
           </Button>
         </div>
       </div>
@@ -159,10 +159,10 @@ export default function AdminDashboardPage() {
       {tasks.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-muted-foreground mb-4">아직 생성된 Task가 없습니다.</p>
+            <p className="text-muted-foreground mb-4">No tasks created yet.</p>
             <Button onClick={() => router.push('/admin/tasks/create')}>
               <Plus className="h-4 w-4 mr-2" />
-              첫 번째 Task 생성하기
+              Create Your First Task
             </Button>
           </CardContent>
         </Card>

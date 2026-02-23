@@ -16,7 +16,7 @@ function TaskCardWithProgress({ task, onClick }: { task: Task; onClick: () => vo
         <div className="flex items-center gap-2">
           <CardTitle className="text-lg">{task.name}</CardTitle>
           {task.isRejectionTask && (
-            <Badge variant="destructive" className="text-xs">반려 모음</Badge>
+            <Badge variant="destructive" className="text-xs">Rejections</Badge>
           )}
         </div>
         {task.description && (
@@ -28,7 +28,7 @@ function TaskCardWithProgress({ task, onClick }: { task: Task; onClick: () => vo
           <ProgressBar
             current={progress.completedRows + progress.passedRows}
             total={progress.totalRows}
-            label="내 작업 진행률"
+            label="My Work Progress"
           />
         )}
       </CardContent>
@@ -51,12 +51,12 @@ export default function WorkerDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">내 작업 목록</h1>
+      <h1 className="text-2xl font-bold">My Tasks</h1>
 
       {tasks.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-muted-foreground">배정된 Task가 없습니다.</p>
+            <p className="text-muted-foreground">No assigned tasks.</p>
           </CardContent>
         </Card>
       ) : (

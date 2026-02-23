@@ -27,7 +27,7 @@ export async function ensureUserProfile(user: User, displayName?: string): Promi
       });
     }
   } catch (err) {
-    console.warn('Firestore 프로필 저장 실패 (DB 미생성 가능):', err);
+    console.warn('Failed to save profile to Firestore (database may not be created):', err);
   }
 }
 
@@ -93,7 +93,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
       ...userSnap.data(),
     } as UserProfile;
   } catch (err) {
-    console.warn('Firestore 프로필 조회 실패:', err);
+    console.warn('Failed to fetch profile from Firestore:', err);
     return null;
   }
 }

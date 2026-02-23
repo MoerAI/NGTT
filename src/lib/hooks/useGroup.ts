@@ -24,7 +24,7 @@ export function useGroup() {
       const groupId = await createGroup(name, user.uid, profile.email, profile.displayName);
       return groupId;
     } catch (err) {
-      setError(err instanceof Error ? err.message : '그룹 생성에 실패했습니다.');
+      setError(err instanceof Error ? err.message : 'Failed to create group.');
       return null;
     } finally {
       setLoading(false);
@@ -41,7 +41,7 @@ export function useGroup() {
     try {
       const foundUser = await findUserByEmail(email);
       if (!foundUser) {
-        setError('해당 이메일로 가입된 사용자를 찾을 수 없습니다.');
+        setError('User with this email not found.');
         return false;
       }
 
@@ -55,7 +55,7 @@ export function useGroup() {
       await addMemberToGroup(groupId, member);
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : '멤버 초대에 실패했습니다.');
+       setError(err instanceof Error ? err.message : 'Failed to invite member.');
       return false;
     } finally {
       setLoading(false);
@@ -72,7 +72,7 @@ export function useGroup() {
       await removeMemberFromGroup(groupId, memberUid);
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : '멤버 제거에 실패했습니다.');
+       setError(err instanceof Error ? err.message : 'Failed to remove member.');
       return false;
     } finally {
       setLoading(false);
@@ -90,7 +90,7 @@ export function useGroup() {
       await updateMemberRoles(groupId, memberUid, roles);
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : '역할 변경에 실패했습니다.');
+       setError(err instanceof Error ? err.message : 'Failed to update roles.');
       return false;
     } finally {
       setLoading(false);

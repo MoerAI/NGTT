@@ -22,7 +22,7 @@ export function parseCsvFile(file: File): Promise<CsvParseResult> {
         });
       },
       error: (error) => {
-        reject(new Error(`CSV 파싱 오류: ${error.message}`));
+        reject(new Error(`CSV parsing error: ${error.message}`));
       },
     });
   });

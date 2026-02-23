@@ -46,12 +46,12 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
       const reviewedRows = rows.filter((r) => r.reviewStatus !== 'pending');
 
       if (reviewedRows.length === 0) {
-        toast.error('검수 완료된 데이터가 없습니다.');
+        toast.error('No reviewed data available.');
         return;
       }
 
       const allColumns = task.columns.filter((c) => c.mode !== 'hidden');
-      const headers = [...allColumns.map((c) => c.name), '검수결과'];
+      const headers = [...allColumns.map((c) => c.name), 'Review Result'];
 
       const csvRows = reviewedRows.map((row) => {
         const rowData: Record<string, string> = {};
@@ -62,15 +62,15 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
             rowData[col.name] = row.writeData[col.name] || '';
           }
         }
-        rowData['검수결과'] = row.reviewStatus === 'confirmed' ? '승인' : '반려';
+        rowData['Review Result'] = row.reviewStatus === 'confirmed' ? 'Approved' : 'Rejected';
         return rowData;
       });
 
       const csvContent = generateCsv(headers, csvRows);
       downloadCsv(`${task.name}_export.csv`, csvContent);
-      toast.success(`검수 완료된 ${reviewedRows.length}건이 다운로드되었습니다.`);
+      toast.success(`Downloaded ${reviewedRows.length} reviewed entries.`);
     } catch {
-      toast.error('CSV 내보내기에 실패했습니다.');
+      toast.error('Failed to export CSV.');
     }
   };
 
@@ -83,10 +83,10 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
     setDeleting(true);
     try {
       await deleteTask(taskId);
-      toast.success('Task가 삭제되었습니다.');
+      toast.success('Task deleted.');
       router.push('/admin');
     } catch {
-      toast.error('Task 삭제에 실패했습니다.');
+      toast.error('Failed to delete task.');
     }
     setDeleting(false);
   };
@@ -100,10 +100,10 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
   }
 
   const statusLabel: Record<string, string> = {
-    active: '진행중',
-    completed: '작업완료',
-    under_review: '검수중',
-    approved: '승인완료',
+    active: 'In Progress',
+    completed: 'Completed',
+    under_review: 'Under Review',
+    approved: 'Approved',
   };
 
   return (
@@ -117,7 +117,7 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
           <Badge>{statusLabel[task.status]}</Badge>
           <Button variant="outline" onClick={handleExport}>
             <Download className="h-4 w-4 mr-2" />
-            CSV 내보내기
+            Export CSV
           </Button>
           <Button
             variant={confirmDelete ? 'destructive' : 'outline'}
@@ -126,7 +126,7 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
             onBlur={() => setConfirmDelete(false)}
           >
             <Trash2 className="h-4 w-4 mr-2" />
-            {deleting ? '삭제 중...' : confirmDelete ? '정말 삭제' : '삭제'}
+            {deleting ? 'Deleting...' : confirmDelete ? 'Confirm Delete' : 'Delete'}
           </Button>
         </div>
       </div>
@@ -134,7 +134,7 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
       <div className="grid grid-cols-2 gap-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">작업 진행률</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Work Progress</CardTitle>
           </CardHeader>
           <CardContent>
             <ProgressBar
@@ -142,16 +142,16 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
               total={progress.totalRows}
             />
             <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
-              <span>완료: {progress.completedRows}</span>
+              <span>Done: {progress.completedRows}</span>
               <span>PASS: {progress.passedRows}</span>
-              <span>미작업: {progress.pendingRows}</span>
+              <span>Pending: {progress.pendingRows}</span>
             </div>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">검수 진행률</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Review Progress</CardTitle>
           </CardHeader>
           <CardContent>
             <ProgressBar
@@ -159,9 +159,9 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
               total={progress.completedRows}
             />
             <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
-              <span>승인: {progress.confirmedRows}</span>
-              <span>반려: {progress.rejectedRows}</span>
-              <span>대기: {progress.pendingReviewRows}</span>
+              <span>Approved: {progress.confirmedRows}</span>
+              <span>Rejected: {progress.rejectedRows}</span>
+              <span>Awaiting: {progress.pendingReviewRows}</span>
             </div>
           </CardContent>
         </Card>
@@ -169,22 +169,22 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
 
       <Card>
         <CardHeader>
-          <CardTitle>Task 정보</CardTitle>
+          <CardTitle>Task Info</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           <div className="flex justify-between">
-            <span className="text-muted-foreground">파일명</span>
+            <span className="text-muted-foreground">Filename</span>
             <span>{task.csvFileName}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">총 행 수</span>
-            <span>{task.totalRows}행</span>
+            <span className="text-muted-foreground">Total Rows</span>
+            <span>{task.totalRows} rows</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">컬럼 설정</span>
+            <span className="text-muted-foreground">Column Settings</span>
             <span>
-              읽기 {task.columns.filter((c) => c.mode === 'read').length}개 /
-              쓰기 {task.columns.filter((c) => c.mode === 'write').length}개
+              {task.columns.filter((c) => c.mode === 'read').length} read /
+              {task.columns.filter((c) => c.mode === 'write').length} write
             </span>
           </div>
         </CardContent>

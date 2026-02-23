@@ -58,19 +58,19 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
       const wordCount = getWordCount(value);
       const cfg = col.writeConfig;
       if (cfg?.minCharLimit && charCount < cfg.minCharLimit) {
-        toast.error(`"${col.name}" 컬럼의 최소 글자 수(${cfg.minCharLimit}자) 이상 입력해야 합니다. (현재 ${charCount}자)`);
+        toast.error(`"${col.name}": Min ${cfg.minCharLimit} chars required (currently ${charCount}).`);
         return false;
       }
       if (cfg?.charLimit && charCount > cfg.charLimit) {
-        toast.error(`"${col.name}" 컬럼의 최대 글자 수(${cfg.charLimit}자)를 초과했습니다.`);
+        toast.error(`"${col.name}": Max ${cfg.charLimit} chars exceeded.`);
         return false;
       }
       if (cfg?.minWordLimit && wordCount < cfg.minWordLimit) {
-        toast.error(`"${col.name}" 컬럼의 최소 단어 수(${cfg.minWordLimit}개) 이상 입력해야 합니다. (현재 ${wordCount}개)`);
+        toast.error(`"${col.name}": Min ${cfg.minWordLimit} words required (currently ${wordCount}).`);
         return false;
       }
       if (cfg?.wordLimit && wordCount > cfg.wordLimit) {
-        toast.error(`"${col.name}" 컬럼의 최대 단어 수(${cfg.wordLimit}개)를 초과했습니다.`);
+        toast.error(`"${col.name}": Max ${cfg.wordLimit} words exceeded.`);
         return false;
       }
     }
@@ -89,7 +89,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
     }
 
     if (success) {
-      toast.success('저장되었습니다.');
+      toast.success('Saved.');
       if (currentIndex < rows.length - 1) {
         setCurrentIndex(currentIndex + 1);
       }
@@ -103,7 +103,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
 
     const success = await passRow(currentRow.id);
     if (success) {
-      toast.info('해당 Row를 PASS 처리했습니다.');
+      toast.info('Row marked as PASS.');
       if (currentIndex < rows.length - 1) {
         setCurrentIndex(currentIndex + 1);
       }
@@ -128,7 +128,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
       setCurrentIndex(idx);
       setJumpInput('');
     } else {
-      toast.error(`1~${rows.length} 사이의 번호를 입력하세요.`);
+      toast.error(`Enter a number between 1 and ${rows.length}.`);
     }
   };
 
@@ -141,7 +141,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
   }
 
   if (rows.length === 0) {
-    return <p className="text-center text-muted-foreground py-12">이 Task에 데이터가 없습니다.</p>;
+    return <p className="text-center text-muted-foreground py-12">No data in this task.</p>;
   }
 
   return (
@@ -164,17 +164,17 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
             }
           >
             {currentRow.workerStatus === 'completed'
-              ? '완료'
+              ? 'Done'
               : currentRow.workerStatus === 'passed'
               ? 'PASS'
-              : '미작업'}
+              : 'Pending'}
           </Badge>
         )}
       </div>
 
       {currentRow?.reviewComment && (currentRow.reviewStatus === 'rejected' || task.isRejectionTask) && (
         <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 mb-3">
-          <p className="text-sm text-red-700 font-semibold">검수자 코멘트:</p>
+          <p className="text-sm text-red-700 font-semibold">Reviewer Comment:</p>
           <p className="text-sm text-red-800 mt-1">{currentRow.reviewComment}</p>
         </div>
       )}
@@ -183,7 +183,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
         {readColumns.length > 0 && (
           <div className="bg-blue-50 border-b border-blue-100">
             <div className="px-4 py-2 bg-blue-100/70 border-b border-blue-200">
-              <span className="text-sm font-semibold text-blue-800">📖 읽기 영역</span>
+              <span className="text-sm font-semibold text-blue-800">📖 Read Section</span>
             </div>
             <div className="divide-y divide-blue-100">
               {readColumns.map((col) => (
@@ -200,7 +200,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
 
         <div className="bg-amber-50">
           <div className="px-4 py-2 bg-amber-100/70 border-b border-amber-200">
-            <span className="text-sm font-semibold text-amber-800">✏️ 쓰기 영역</span>
+            <span className="text-sm font-semibold text-amber-800">✏️ Write Section</span>
           </div>
           <div className="px-5 py-4 space-y-4">
             {writeColumns.map((col) => (
@@ -231,13 +231,13 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
           disabled={!isAllWriteFilled || saving}
           size="lg"
         >
-          {saving ? '저장 중...' : '저장 & 다음'}
+          {saving ? 'Saving...' : 'Save & Next'}
           <ChevronRight className="h-4 w-4 ml-1" />
         </Button>
       </div>
 
       <div className="mt-6 pt-4 border-t">
-        <ProgressBar current={completedCount} total={rows.length} label="전체 진행률" />
+        <ProgressBar current={completedCount} total={rows.length} label="Overall Progress" />
 
         <div className="flex items-center gap-2 flex-wrap mt-3">
           <Button
@@ -247,7 +247,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
             disabled={currentIndex === 0}
           >
             <ChevronLeft className="h-4 w-4" />
-            이전
+            Previous
           </Button>
           <Separator orientation="vertical" className="h-6" />
           <div className="flex items-center gap-1">
@@ -260,12 +260,12 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
               onKeyDown={(e) => e.key === 'Enter' && handleJump()}
             />
             <Button variant="outline" size="sm" onClick={handleJump}>
-              이동
+              Go
             </Button>
           </div>
           <Button variant="outline" size="sm" onClick={goToLastCompleted}>
             <ArrowRight className="h-4 w-4 mr-1" />
-            미작업 위치로
+            Go to Pending
           </Button>
         </div>
       </div>
@@ -310,7 +310,7 @@ function WriteField({
         <Label className="text-sm font-semibold text-amber-900">{column.name}</Label>
         <Select value={value} onValueChange={onChange}>
           <SelectTrigger className="bg-white text-base">
-            <SelectValue placeholder="선택하세요" />
+            <SelectValue placeholder="Select" />
           </SelectTrigger>
           <SelectContent>
             {config.options.map((opt) => (
@@ -345,15 +345,15 @@ function WriteField({
       <div className="flex justify-between items-center">
         <Label className="text-sm font-semibold text-amber-900">{column.name}</Label>
         <span className={`text-xs ${hasError ? 'text-red-600 font-semibold' : hasWarning ? 'text-orange-600' : 'text-amber-700'}`}>
-          {charLabel && `${charCount}/${charLabel}자`}
+          {charLabel && `${charCount}/${charLabel} chars`}
           {charLabel && wordLabel && ' · '}
-          {wordLabel && `${wordCount}/${wordLabel}단어`}
+          {wordLabel && `${wordCount}/${wordLabel} words`}
         </span>
       </div>
       <Textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={`${column.name}을(를) 입력하세요`}
+        placeholder={`Enter ${column.name}`}
         rows={4}
         className={`bg-white text-base leading-relaxed ${
           hasError ? 'border-destructive' : hasWarning ? 'border-orange-400' : ''

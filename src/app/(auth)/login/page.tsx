@@ -40,8 +40,8 @@ export default function LoginPage() {
       const firebaseErr = err as { code?: string; message?: string };
       const errorCode = firebaseErr?.code || '';
       const errorMessage = firebaseErr?.message || '';
-      console.error('Google 로그인 에러:', errorCode, errorMessage, err);
-      toast.error(errorCode ? getFirebaseErrorMessage(errorCode) : (errorMessage || '알 수 없는 오류가 발생했습니다.'));
+      console.error('Google sign-in error:', errorCode, errorMessage, err);
+      toast.error(errorCode ? getFirebaseErrorMessage(errorCode) : (errorMessage || 'An unknown error occurred'));
     } finally {
       setLoading(false);
     }
@@ -52,12 +52,12 @@ export default function LoginPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl font-bold">NLP GT Tool</CardTitle>
-          <CardDescription>로그인하여 작업을 시작하세요</CardDescription>
+          <CardDescription>Sign in to start working</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <form onSubmit={handleEmailLogin} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">이메일</Label>
+              <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
@@ -68,18 +68,18 @@ export default function LoginPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">비밀번호</Label>
+              <Label htmlFor="password">Password</Label>
               <Input
                 id="password"
                 type="password"
-                placeholder="비밀번호를 입력하세요"
+                placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </div>
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? '로그인 중...' : '이메일로 로그인'}
+              {loading ? 'Signing in...' : 'Sign in with Email'}
             </Button>
           </form>
 
@@ -88,7 +88,7 @@ export default function LoginPage() {
               <span className="w-full border-t" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-card px-2 text-muted-foreground">또는</span>
+              <span className="bg-card px-2 text-muted-foreground">or</span>
             </div>
           </div>
 
@@ -116,13 +116,13 @@ export default function LoginPage() {
                 fill="#EA4335"
               />
             </svg>
-            Google로 로그인
+            Sign in with Google
           </Button>
 
           <p className="text-center text-sm text-muted-foreground">
-            계정이 없으신가요?{' '}
+            Don't have an account?{' '}
             <Link href="/register" className="text-primary underline-offset-4 hover:underline">
-              회원가입
+              Sign Up
             </Link>
           </p>
         </CardContent>

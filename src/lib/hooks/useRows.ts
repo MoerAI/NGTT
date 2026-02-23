@@ -31,42 +31,42 @@ export function useRows(taskId: string, _legacyRealtime?: boolean) {
   const visibleRows = taskId && rowsState?.taskId === taskId ? rowsState.rows : [];
   const visibleLoading = Boolean(taskId) && rowsState?.taskId !== taskId;
 
-  const handleSaveRow = useCallback(async (
-    rowId: string,
-    writeData: Record<string, string>
-  ): Promise<boolean> => {
-    try {
-      await updateRowWriteData(taskId, rowId, writeData, 'completed');
-      return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '저장에 실패했습니다.');
-      return false;
-    }
-  }, [taskId]);
+   const handleSaveRow = useCallback(async (
+     rowId: string,
+     writeData: Record<string, string>
+   ): Promise<boolean> => {
+     try {
+       await updateRowWriteData(taskId, rowId, writeData, 'completed');
+       return true;
+     } catch (err) {
+       setError(err instanceof Error ? err.message : 'Failed to save.');
+       return false;
+     }
+   }, [taskId]);
 
   const handlePassRow = useCallback(async (rowId: string): Promise<boolean> => {
     try {
       await passRow(taskId, rowId);
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'PASS 처리에 실패했습니다.');
+      setError(err instanceof Error ? err.message : 'Failed to process PASS.');
       return false;
     }
   }, [taskId]);
 
-  const handleReviewRow = useCallback(async (
-    rowId: string,
-    status: 'confirmed' | 'rejected',
-    comment?: string
-  ): Promise<boolean> => {
-    try {
-      await updateRowReviewStatus(taskId, rowId, status, comment);
-      return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '검수 처리에 실패했습니다.');
-      return false;
-    }
-  }, [taskId]);
+   const handleReviewRow = useCallback(async (
+     rowId: string,
+     status: 'confirmed' | 'rejected',
+     comment?: string
+   ): Promise<boolean> => {
+     try {
+       await updateRowReviewStatus(taskId, rowId, status, comment);
+       return true;
+     } catch (err) {
+       setError(err instanceof Error ? err.message : 'Failed to process review.');
+       return false;
+     }
+   }, [taskId]);
 
   const handleSaveRejectionRow = useCallback(async (
     rowId: string,
@@ -77,13 +77,13 @@ export function useRows(taskId: string, _legacyRealtime?: boolean) {
     try {
       await saveRejectionTaskRow(taskId, rowId, writeData, originalTaskId, sourceRowId);
       return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '저장에 실패했습니다.');
-      return false;
-    }
-  }, [taskId]);
+   } catch (err) {
+       setError(err instanceof Error ? err.message : 'Failed to save.');
+       return false;
+     }
+   }, [taskId]);
 
-  const handleReviewRejectionRow = useCallback(async (
+   const handleReviewRejectionRow = useCallback(async (
     rowId: string,
     status: 'confirmed' | 'rejected',
     originalTaskId: string,
@@ -93,13 +93,13 @@ export function useRows(taskId: string, _legacyRealtime?: boolean) {
     try {
       await reviewRejectionTaskRow(taskId, rowId, status, originalTaskId, sourceRowId, comment);
       return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '검수 처리에 실패했습니다.');
-      return false;
-    }
-  }, [taskId]);
+     } catch (err) {
+       setError(err instanceof Error ? err.message : 'Failed to process review.');
+       return false;
+     }
+   }, [taskId]);
 
-  return {
+   return {
     rows: visibleRows,
     loading: visibleLoading,
     error,

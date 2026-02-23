@@ -45,9 +45,9 @@ export default function TaskCreatePage() {
           mode: 'read' as ColumnMode,
         }))
       );
-      toast.success(`CSV 파일을 불러왔습니다. (${result.totalRows}행, ${result.headers.length}열)`);
+      toast.success(`Loaded CSV file (${result.totalRows} rows, ${result.headers.length} columns).`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'CSV 파일을 읽는데 실패했습니다.');
+      toast.error(err instanceof Error ? err.message : 'Failed to read CSV file.');
     }
   }, []);
 
@@ -129,17 +129,17 @@ export default function TaskCreatePage() {
     if (!adminGroup || !user || !csvData) return;
 
     if (!taskName.trim()) {
-      toast.error('Task 이름을 입력하세요.');
+      toast.error('Please enter a task name.');
       return;
     }
     if (!workerUid) {
-      toast.error('작업자를 선택하세요.');
+      toast.error('Please select a worker.');
       return;
     }
 
     const writeColumns = columns.filter((c) => c.mode === 'write');
     if (writeColumns.length === 0) {
-      toast.error('최소 1개의 쓰기 모드 컬럼이 필요합니다.');
+      toast.error('At least one write mode column is required.');
       return;
     }
 
@@ -166,43 +166,43 @@ export default function TaskCreatePage() {
     try {
       const taskId = await createTask(taskData, csvRows);
       if (taskId) {
-        toast.success('Task가 생성되었습니다!');
+        toast.success('Task created!');
         router.push('/admin');
       } else {
-        toast.error('Task 생성에 실패했습니다. 다시 시도해주세요.');
+        toast.error('Failed to create task. Please try again.');
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Task 생성 중 오류가 발생했습니다.');
+      toast.error(err instanceof Error ? err.message : 'An error occurred while creating the task.');
     }
   };
 
   if (!adminGroup) {
-    return <p className="text-center text-muted-foreground py-12">관리자 그룹이 없습니다.</p>;
+    return <p className="text-center text-muted-foreground py-12">No admin group found.</p>;
   }
 
   const workers = adminGroup.members.filter((m) => m.roles.includes('worker'));
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
-      <h1 className="text-2xl font-bold">Task 생성</h1>
+      <h1 className="text-2xl font-bold">Create Task</h1>
 
       <Card>
         <CardHeader>
-          <CardTitle>기본 정보</CardTitle>
+          <CardTitle>Basic Info</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label>Task 이름 *</Label>
+            <Label>Task Name *</Label>
             <Input
-              placeholder="예: 감정 분류 작업"
+              placeholder="e.g. Sentiment Classification"
               value={taskName}
               onChange={(e) => setTaskName(e.target.value)}
             />
           </div>
           <div className="space-y-2">
-            <Label>설명 (선택)</Label>
+            <Label>Description (Optional)</Label>
             <Input
-              placeholder="Task에 대한 간단한 설명"
+              placeholder="Brief description of the task"
               value={taskDescription}
               onChange={(e) => setTaskDescription(e.target.value)}
             />
@@ -212,13 +212,13 @@ export default function TaskCreatePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>CSV 파일 업로드</CardTitle>
+          <CardTitle>Upload CSV File</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="border-2 border-dashed rounded-lg p-8 text-center">
             <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
             <p className="text-sm text-muted-foreground mb-4">
-              CSV 파일을 선택하세요
+              Select a CSV file
             </p>
             <Input
               type="file"
@@ -228,7 +228,7 @@ export default function TaskCreatePage() {
             />
             {csvData && (
               <p className="text-sm text-green-600 mt-2">
-                {csvFile?.name} ({csvData.totalRows}행, {csvData.headers.length}열)
+                {csvFile?.name} ({csvData.totalRows} rows, {csvData.headers.length} columns)
               </p>
             )}
           </div>
@@ -238,12 +238,12 @@ export default function TaskCreatePage() {
       {columns.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>컬럼 설정</CardTitle>
+            <CardTitle>Column Settings</CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             {columns.map((col, index) => (
               <div key={col.name} className="space-y-3 p-4 rounded-lg border">
-                <div className="font-medium">컬럼: &quot;{col.name}&quot;</div>
+                <div className="font-medium">Column: &quot;{col.name}&quot;</div>
 
                 <RadioGroup
                   value={col.mode}
@@ -252,22 +252,22 @@ export default function TaskCreatePage() {
                 >
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="hidden" id={`${index}-hidden`} />
-                    <Label htmlFor={`${index}-hidden`}>숨기기</Label>
+                    <Label htmlFor={`${index}-hidden`}>Hidden</Label>
                   </div>
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="read" id={`${index}-read`} />
-                    <Label htmlFor={`${index}-read`}>읽기모드</Label>
+                    <Label htmlFor={`${index}-read`}>Read Mode</Label>
                   </div>
                   <div className="flex items-center space-x-2">
                     <RadioGroupItem value="write" id={`${index}-write`} />
-                    <Label htmlFor={`${index}-write`}>쓰기모드</Label>
+                    <Label htmlFor={`${index}-write`}>Write Mode</Label>
                   </div>
                 </RadioGroup>
 
                 {col.mode === 'write' && col.writeConfig && (
                   <div className="ml-6 space-y-3 border-l-2 pl-4">
                     <div className="space-y-2">
-                      <Label>입력 타입</Label>
+                      <Label>Input Type</Label>
                       <RadioGroup
                         value={col.writeConfig.type}
                         onValueChange={(v) => updateWriteConfig(index, 'type', v)}
@@ -275,15 +275,15 @@ export default function TaskCreatePage() {
                       >
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="text" id={`${index}-text`} />
-                          <Label htmlFor={`${index}-text`}>자유 텍스트</Label>
+                          <Label htmlFor={`${index}-text`}>Free Text</Label>
                         </div>
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="radio" id={`${index}-radio`} />
-                          <Label htmlFor={`${index}-radio`}>라디오</Label>
+                          <Label htmlFor={`${index}-radio`}>Radio</Label>
                         </div>
                         <div className="flex items-center space-x-2">
                           <RadioGroupItem value="dropdown" id={`${index}-dropdown`} />
-                          <Label htmlFor={`${index}-dropdown`}>드롭다운</Label>
+                          <Label htmlFor={`${index}-dropdown`}>Dropdown</Label>
                         </div>
                       </RadioGroup>
                     </div>
@@ -292,7 +292,7 @@ export default function TaskCreatePage() {
                       <div className="space-y-3">
                         <div className="flex gap-4">
                           <div className="space-y-1 flex-1">
-                            <Label>최소 글자 수</Label>
+                            <Label>Min Characters</Label>
                             <Input
                               type="number"
                               placeholder="0"
@@ -304,10 +304,10 @@ export default function TaskCreatePage() {
                             />
                           </div>
                           <div className="space-y-1 flex-1">
-                            <Label>최대 글자 수</Label>
+                            <Label>Max Characters</Label>
                             <Input
                               type="number"
-                              placeholder="미설정"
+                              placeholder="Not set"
                               min={0}
                               value={col.writeConfig.charLimit || ''}
                               onChange={(e) =>
@@ -318,7 +318,7 @@ export default function TaskCreatePage() {
                         </div>
                         <div className="flex gap-4">
                           <div className="space-y-1 flex-1">
-                            <Label>최소 단어 수</Label>
+                            <Label>Min Words</Label>
                             <Input
                               type="number"
                               placeholder="0"
@@ -330,10 +330,10 @@ export default function TaskCreatePage() {
                             />
                           </div>
                           <div className="space-y-1 flex-1">
-                            <Label>최대 단어 수</Label>
+                            <Label>Max Words</Label>
                             <Input
                               type="number"
-                              placeholder="미설정"
+                              placeholder="Not set"
                               min={0}
                               value={col.writeConfig.wordLimit || ''}
                               onChange={(e) =>
@@ -347,13 +347,13 @@ export default function TaskCreatePage() {
 
                     {(col.writeConfig.type === 'radio' || col.writeConfig.type === 'dropdown') && (
                       <div className="space-y-2">
-                        <Label>선택지</Label>
+                        <Label>Options</Label>
                         {(col.writeConfig.options || []).map((opt, optIdx) => (
                           <div key={optIdx} className="flex gap-2">
                             <Input
                               value={opt}
                               onChange={(e) => updateOption(index, optIdx, e.target.value)}
-                              placeholder={`선택지 ${optIdx + 1}`}
+                              placeholder={`Option ${optIdx + 1}`}
                             />
                             <Button
                               variant="ghost"
@@ -366,7 +366,7 @@ export default function TaskCreatePage() {
                         ))}
                         <Button variant="outline" size="sm" onClick={() => addOption(index)}>
                           <Plus className="h-4 w-4 mr-1" />
-                          선택지 추가
+                          Add Option
                         </Button>
                       </div>
                     )}
@@ -383,14 +383,14 @@ export default function TaskCreatePage() {
       {columns.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>담당자 지정</CardTitle>
+            <CardTitle>Assign Worker</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label>작업자 *</Label>
+              <Label>Worker *</Label>
               <Select value={workerUid} onValueChange={setWorkerUid}>
                 <SelectTrigger>
-                  <SelectValue placeholder="작업자를 선택하세요" />
+                  <SelectValue placeholder="Select a worker" />
                 </SelectTrigger>
                 <SelectContent>
                   {workers.map((w) => (
@@ -401,11 +401,11 @@ export default function TaskCreatePage() {
                 </SelectContent>
               </Select>
               {workers.length === 0 && (
-                <p className="text-sm text-destructive">그룹에 작업자가 없습니다. 먼저 멤버를 초대하세요.</p>
+                <p className="text-sm text-destructive">No workers in the group. Please invite members first.</p>
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              검수자는 그룹 내 검수자 역할을 가진 모든 멤버가 자동으로 참여합니다.
+              All members with the reviewer role in the group will automatically participate as reviewers.
             </p>
           </CardContent>
         </Card>
@@ -414,7 +414,7 @@ export default function TaskCreatePage() {
       {columns.length > 0 && (
         <div className="flex justify-end">
           <Button onClick={handleSubmit} disabled={loading} size="lg">
-            {loading ? 'Task 생성 중...' : 'Task 생성'}
+            {loading ? 'Creating Task...' : 'Create Task'}
           </Button>
         </div>
       )}

@@ -18,7 +18,7 @@ function TaskCardWithProgress({ task, onClick }: { task: Task; onClick: () => vo
         <div className="flex items-center gap-2">
           <CardTitle className="text-lg">{task.name}</CardTitle>
           {task.isRejectionTask && (
-            <Badge variant="destructive" className="text-xs">반려 모음</Badge>
+            <Badge variant="destructive" className="text-xs">Rejections</Badge>
           )}
         </div>
         {task.description && (
@@ -31,18 +31,18 @@ function TaskCardWithProgress({ task, onClick }: { task: Task; onClick: () => vo
             <ProgressBar
               current={progress.completedRows + progress.passedRows}
               total={progress.totalRows}
-              label="작업자 진행률"
+              label="Worker Progress"
             />
             <ProgressBar
               current={progress.confirmedRows}
               total={progress.completedRows}
-              label="검수 진행률"
+              label="Review Progress"
             />
             <div className="flex gap-4 text-xs text-muted-foreground">
-              <span>완료: {progress.completedRows}</span>
+              <span>Done: {progress.completedRows}</span>
               <span>PASS: {progress.passedRows}</span>
-              <span>승인: {progress.confirmedRows}</span>
-              <span>반려: {progress.rejectedRows}</span>
+              <span>Approved: {progress.confirmedRows}</span>
+              <span>Rejected: {progress.rejectedRows}</span>
             </div>
           </>
         )}
@@ -101,12 +101,12 @@ export default function ReviewerDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">검수 목록</h1>
+      <h1 className="text-2xl font-bold">Review List</h1>
 
       {tasks.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-muted-foreground">검수할 Task가 없습니다.</p>
+            <p className="text-muted-foreground">No tasks to review.</p>
           </CardContent>
         </Card>
       ) : (

@@ -198,7 +198,7 @@ export function useTask() {
       await createTaskRows(taskId, rowsWithIndex);
       return taskId;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Task 생성에 실패했습니다.');
+      setError(err instanceof Error ? err.message : 'Failed to create task.');
       return null;
     } finally {
       setLoading(false);

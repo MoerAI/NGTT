@@ -9,9 +9,9 @@ import { LogOut, Shield, Eye, PenTool } from 'lucide-react';
 import { toast } from 'sonner';
 
 const ROLE_TABS = [
-  { role: 'admin' as const, label: '관리자', path: '/admin', icon: Shield },
-  { role: 'reviewer' as const, label: '검수자', path: '/reviewer', icon: Eye },
-  { role: 'worker' as const, label: '작업자', path: '/worker', icon: PenTool },
+  { role: 'admin' as const, label: 'Admin', path: '/admin', icon: Shield },
+  { role: 'reviewer' as const, label: 'Reviewer', path: '/reviewer', icon: Eye },
+  { role: 'worker' as const, label: 'Worker', path: '/worker', icon: PenTool },
 ];
 
 export function RoleTabNav() {
@@ -24,7 +24,7 @@ export function RoleTabNav() {
       await signOut();
       router.push('/login');
     } catch {
-      toast.error('로그아웃에 실패했습니다.');
+      toast.error('Failed to sign out');
     }
   };
 

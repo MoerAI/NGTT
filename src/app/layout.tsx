@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "NLP GT Tool",
-  description: "NLP Ground Truth 데이터 라벨링 도구",
+  description: "NLP Ground Truth Data Labeling Tool",
 };
 
 export default function RootLayout({

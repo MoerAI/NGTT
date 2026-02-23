@@ -109,28 +109,28 @@ export interface UserRoleInfo {
     groupName: string;
     roles: Role[];
   }[];
-  allRoles: Role[];  // 사용자가 가진 모든 역할 (중복 제거)
+  allRoles: Role[];  // All roles the user has (duplicates removed)
 }
 
-// --- Firebase Error Messages (Korean) ---
+// --- Firebase Error Messages ---
 export const FIREBASE_ERROR_MESSAGES: Record<string, string> = {
-  'auth/email-already-in-use': '이미 사용 중인 이메일 주소입니다.',
-  'auth/invalid-email': '유효하지 않은 이메일 주소입니다.',
-  'auth/operation-not-allowed': '이 로그인 방식은 현재 허용되지 않습니다.',
-  'auth/weak-password': '비밀번호가 너무 약합니다. 6자 이상 입력해주세요.',
-  'auth/user-disabled': '이 계정은 비활성화되었습니다.',
-  'auth/user-not-found': '등록되지 않은 이메일 주소입니다.',
-  'auth/wrong-password': '비밀번호가 올바르지 않습니다.',
-  'auth/too-many-requests': '너무 많은 시도가 있었습니다. 잠시 후 다시 시도해주세요.',
-  'auth/popup-closed-by-user': '로그인 팝업이 닫혔습니다. 다시 시도해주세요.',
-  'auth/network-request-failed': '네트워크 오류가 발생했습니다. 인터넷 연결을 확인해주세요.',
-  'auth/invalid-credential': '이메일 또는 비밀번호가 올바르지 않습니다.',
-  'auth/requires-recent-login': '보안을 위해 다시 로그인해주세요.',
-  'auth/account-exists-with-different-credential': '이미 다른 방식으로 가입된 이메일입니다.',
-  'auth/credential-already-in-use': '이 인증 정보는 이미 다른 계정에서 사용 중입니다.',
-  'auth/cancelled-popup-request': '로그인 요청이 취소되었습니다.',
+  'auth/email-already-in-use': 'This email address is already in use.',
+  'auth/invalid-email': 'Invalid email address.',
+  'auth/operation-not-allowed': 'This login method is not currently allowed.',
+  'auth/weak-password': 'Password is too weak. Please enter at least 6 characters.',
+  'auth/user-disabled': 'This account has been disabled.',
+  'auth/user-not-found': 'Email address not registered.',
+  'auth/wrong-password': 'Password is incorrect.',
+  'auth/too-many-requests': 'Too many attempts. Please try again later.',
+  'auth/popup-closed-by-user': 'Login popup was closed. Please try again.',
+  'auth/network-request-failed': 'Network error occurred. Please check your internet connection.',
+  'auth/invalid-credential': 'Email or password is incorrect.',
+  'auth/requires-recent-login': 'Please log in again for security.',
+  'auth/account-exists-with-different-credential': 'This email is already registered with a different method.',
+  'auth/credential-already-in-use': 'This credential is already in use by another account.',
+  'auth/cancelled-popup-request': 'Login request was cancelled.',
 };
 
 export function getFirebaseErrorMessage(errorCode: string): string {
-  return FIREBASE_ERROR_MESSAGES[errorCode] || `알 수 없는 오류가 발생했습니다. (${errorCode})`;
+  return FIREBASE_ERROR_MESSAGES[errorCode] || `An unknown error occurred. (${errorCode})`;
 }

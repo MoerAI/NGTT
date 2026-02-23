@@ -28,9 +28,9 @@ export default function DashboardPage() {
   if (roleInfo.allRoles.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[50vh] text-center">
-        <h2 className="text-xl font-semibold mb-2">그룹에 소속되지 않았습니다</h2>
+        <h2 className="text-xl font-semibold mb-2">You are not in any group</h2>
         <p className="text-muted-foreground">
-          관리자에게 그룹 초대를 요청하거나, 새 그룹을 생성하세요.
+          Ask an admin for a group invitation, or create a new group
         </p>
       </div>
     );
