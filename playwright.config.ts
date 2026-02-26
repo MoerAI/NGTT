@@ -1,11 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
-import path from 'path';
 
 const PORT = process.env.PORT || 3000;
 const baseURL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: ['**/auth.setup.ts'],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -16,25 +16,11 @@ export default defineConfig({
 
   use: {
     baseURL,
+    ...devices['Desktop Chrome'],
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
-
-  projects: [
-    {
-      name: 'setup',
-      testMatch: /auth\.setup\.ts/,
-    },
-    {
-      name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        storageState: path.join(__dirname, 'e2e/.auth/user.json'),
-      },
-      dependencies: ['setup'],
-    },
-  ],
 
   webServer: {
     command: 'npm run dev',

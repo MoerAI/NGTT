@@ -30,7 +30,7 @@ test.describe('Login Page', () => {
     await page.getByRole('link', { name: '회원가입' }).click();
     await page.waitForURL('**/register');
 
-    await expect(page.locator('text=회원가입')).toBeVisible();
+    await expect(page.locator('h1, [data-slot="card-title"]').filter({ hasText: '회원가입' })).toBeVisible();
   });
 
   test('login with invalid credentials shows error', async ({ page }) => {

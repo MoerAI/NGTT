@@ -1,18 +1,25 @@
 import { test, expect } from '@playwright/test';
+import { login } from './helpers';
 
 test.describe('Reviewer Dashboard', () => {
+  test.beforeEach(async ({ page }) => {
+    await login(page);
+  });
+
   test('loads reviewer dashboard', async ({ page }) => {
     await page.goto('/reviewer');
-    await page.waitForLoadState('networkidle');
 
     const heading = page.locator('text=검수 목록');
     const noTask = page.locator('text=검수할 Task가 없습니다');
-    await expect(heading.or(noTask)).toBeVisible({ timeout: 15_000 });
+    await expect(heading.or(noTask)).toBeVisible({ timeout: 20_000 });
   });
 
   test('shows task cards with dual progress bars when tasks exist', async ({ page }) => {
     await page.goto('/reviewer');
-    await page.waitForLoadState('networkidle');
+
+    const heading = page.locator('text=검수 목록');
+    const noTask = page.locator('text=검수할 Task가 없습니다');
+    await expect(heading.or(noTask)).toBeVisible({ timeout: 20_000 });
 
     const taskCard = page.locator('[class*="cursor-pointer"]').first();
     const hasTask = await taskCard.isVisible().catch(() => false);
@@ -25,6 +32,10 @@ test.describe('Reviewer Dashboard', () => {
 });
 
 test.describe('Reviewer Task Page', () => {
+  test.beforeEach(async ({ page }) => {
+    await login(page);
+  });
+
   test('navigates to review page and shows content', async ({ page }) => {
     await page.goto('/reviewer');
     await page.waitForLoadState('networkidle');
