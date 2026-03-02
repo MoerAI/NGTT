@@ -9,7 +9,7 @@ import {
   saveRejectionTaskRow,
   reviewRejectionTaskRow,
 } from '@/lib/firebase/firestore';
-import type { TaskRow } from '@/lib/types';
+import type { TaskRow, ColumnReviewEntry } from '@/lib/types';
 
 export function useRows(taskId: string, _legacyRealtime?: boolean) {
   void _legacyRealtime;
@@ -57,10 +57,11 @@ export function useRows(taskId: string, _legacyRealtime?: boolean) {
    const handleReviewRow = useCallback(async (
      rowId: string,
      status: 'confirmed' | 'rejected',
-     comment?: string
+     comment?: string,
+     columnReviewData?: Record<string, ColumnReviewEntry>
    ): Promise<boolean> => {
      try {
-       await updateRowReviewStatus(taskId, rowId, status, comment);
+       await updateRowReviewStatus(taskId, rowId, status, comment, columnReviewData);
        return true;
      } catch (err) {
        setError(err instanceof Error ? err.message : 'Failed to process review.');
@@ -88,10 +89,11 @@ export function useRows(taskId: string, _legacyRealtime?: boolean) {
     status: 'confirmed' | 'rejected',
     originalTaskId: string,
     sourceRowId: string,
-    comment?: string
+    comment?: string,
+    columnReviewData?: Record<string, ColumnReviewEntry>
   ): Promise<boolean> => {
     try {
-      await reviewRejectionTaskRow(taskId, rowId, status, originalTaskId, sourceRowId, comment);
+      await reviewRejectionTaskRow(taskId, rowId, status, originalTaskId, sourceRowId, comment, columnReviewData);
       return true;
      } catch (err) {
        setError(err instanceof Error ? err.message : 'Failed to process review.');

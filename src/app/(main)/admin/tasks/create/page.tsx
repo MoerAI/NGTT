@@ -144,10 +144,14 @@ export default function TaskCreatePage() {
     }
 
     const readColumnNames = columns.filter((c) => c.mode === 'read').map((c) => c.name);
+    const hiddenColumnNames = columns.filter((c) => c.mode === 'hidden').map((c) => c.name);
     const writeColumnNames = columns.filter((c) => c.mode === 'write').map((c) => c.name);
 
     const csvRows = csvData.rows.map((row) => ({
-      readData: Object.fromEntries(readColumnNames.map((name) => [name, row[name] || ''])),
+      // Include hidden columns in readData so they can be exported later
+      readData: Object.fromEntries(
+        [...readColumnNames, ...hiddenColumnNames].map((name) => [name, row[name] || ''])
+      ),
       writeData: Object.fromEntries(writeColumnNames.map((name) => [name, row[name] || ''])),
     }));
 

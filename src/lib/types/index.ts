@@ -78,6 +78,11 @@ export interface Task {
 export type WorkerStatus = 'pending' | 'completed' | 'passed';
 export type ReviewStatus = 'pending' | 'confirmed' | 'rejected';
 
+export interface ColumnReviewEntry {
+  status: 'confirmed' | 'rejected';
+  comment?: string;
+}
+
 export interface TaskRow {
   id: string;
   index: number;
@@ -86,6 +91,7 @@ export interface TaskRow {
   workerStatus: WorkerStatus;
   reviewStatus: ReviewStatus;
   reviewComment?: string;
+  columnReviewData?: Record<string, ColumnReviewEntry>;
   updatedAt: Timestamp;
   /** Rejection task row → references original row ID in parent task */
   sourceRowId?: string;

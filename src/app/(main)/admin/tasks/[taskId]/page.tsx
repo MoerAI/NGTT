@@ -50,19 +50,42 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
         return;
       }
 
-      const allColumns = task.columns.filter((c) => c.mode !== 'hidden');
-      const headers = [...allColumns.map((c) => c.name), 'Review Result'];
+      // Include ALL columns (hidden + read + write)
+      const allColumns = task.columns;
+      const writeColumns = task.columns.filter((c) => c.mode === 'write');
+
+      // Headers: all column names + per-write-column review status + rejection reason
+      const headers = [
+        ...allColumns.map((c) => c.name),
+        ...writeColumns.flatMap((c) => [`${c.name}_Review`, `${c.name}_Reject Reason`]),
+      ];
 
       const csvRows = reviewedRows.map((row) => {
         const rowData: Record<string, string> = {};
+
+        // Populate all columns (hidden, read, write)
         for (const col of allColumns) {
-          if (col.mode === 'read') {
-            rowData[col.name] = row.readData[col.name] || '';
-          } else {
+          if (col.mode === 'write') {
             rowData[col.name] = row.writeData[col.name] || '';
+          } else {
+            // hidden and read columns are both stored in readData
+            rowData[col.name] = row.readData[col.name] || '';
           }
         }
-        rowData['Review Result'] = row.reviewStatus === 'confirmed' ? 'Approved' : 'Rejected';
+
+        // Per-column review results
+        for (const col of writeColumns) {
+          const colReview = row.columnReviewData?.[col.name];
+          if (colReview) {
+            rowData[`${col.name}_Review`] = colReview.status === 'confirmed' ? 'Completed' : 'Unfinished';
+            rowData[`${col.name}_Reject Reason`] = colReview.comment || '';
+          } else {
+            // Backward compatibility: use row-level review status
+            rowData[`${col.name}_Review`] = row.reviewStatus === 'confirmed' ? 'Completed' : 'Unfinished';
+            rowData[`${col.name}_Reject Reason`] = row.reviewStatus === 'rejected' ? (row.reviewComment || '') : '';
+          }
+        }
+
         return rowData;
       });
 
@@ -159,8 +182,8 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
               total={progress.completedRows}
             />
             <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
-              <span>Approved: {progress.confirmedRows}</span>
-              <span>Rejected: {progress.rejectedRows}</span>
+              <span>Completed: {progress.confirmedRows}</span>
+              <span>Unfinished: {progress.rejectedRows}</span>
               <span>Awaiting: {progress.pendingReviewRows}</span>
             </div>
           </CardContent>

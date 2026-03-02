@@ -13,8 +13,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import { ProgressBar } from '@/components/common/ProgressBar';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, ArrowRight, Check, X, Pencil } from 'lucide-react';
-import type { TaskRow } from '@/lib/types';
+import { ChevronLeft, ChevronRight, ArrowRight, Check, X, Pencil, Send } from 'lucide-react';
+import type { TaskRow, ColumnReviewEntry } from '@/lib/types';
+
+interface ColumnReviewState {
+  status: 'confirmed' | 'rejected' | null;
+  comment: string;
+}
 
 export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId: string }> }) {
   const { taskId } = use(params);
@@ -22,12 +27,12 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
   const { task } = useTaskDetail(taskId);
   const { rows, loading: rowsLoading, reviewRow, reviewRejectionRow, saveRow } = useRows(taskId);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [reviewComment, setReviewComment] = useState('');
   const [processing, setProcessing] = useState(false);
   const [jumpInput, setJumpInput] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
   const [filterMode, setFilterMode] = useState<'all' | 'completed' | 'passed'>('all');
+  const [columnReviews, setColumnReviews] = useState<Record<string, ColumnReviewState>>({});
 
   const filteredRows = filterMode === 'all'
     ? rows
@@ -39,60 +44,135 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
 
   const currentRow = filteredRows[currentIndex];
 
-  useEffect(() => {
-    setReviewComment('');
-    setIsEditing(false);
-  }, [currentRow?.id]);
-
   const readColumns = task?.columns.filter((c) => c.mode === 'read') || [];
   const writeColumns = task?.columns.filter((c) => c.mode === 'write') || [];
+
+  // Initialize per-column review state when row changes
+  useEffect(() => {
+    setIsEditing(false);
+    if (currentRow && writeColumns.length > 0) {
+      const initial: Record<string, ColumnReviewState> = {};
+      for (const col of writeColumns) {
+        const existing = currentRow.columnReviewData?.[col.name];
+        if (existing) {
+          initial[col.name] = { status: existing.status, comment: existing.comment || '' };
+        } else {
+          // Backward compatibility: if row has old-style reviewStatus, apply to all columns
+          if (currentRow.reviewStatus === 'confirmed') {
+            initial[col.name] = { status: 'confirmed', comment: '' };
+          } else if (currentRow.reviewStatus === 'rejected') {
+            initial[col.name] = { status: 'rejected', comment: currentRow.reviewComment || '' };
+          } else {
+            initial[col.name] = { status: null, comment: '' };
+          }
+        }
+      }
+      setColumnReviews(initial);
+    } else {
+      setColumnReviews({});
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentRow?.id]);
 
   const completedRows = rows.filter((r) => r.workerStatus === 'completed');
   const passedRows = rows.filter((r) => r.workerStatus === 'passed');
   const confirmedCount = rows.filter((r) => r.reviewStatus === 'confirmed').length;
 
-  const handleConfirm = async () => {
-    if (!currentRow || !task) return;
-    setProcessing(true);
-
-    let success: boolean;
-    if (task.isRejectionTask && task.parentTaskId && currentRow.sourceRowId) {
-      success = await reviewRejectionRow(currentRow.id, 'confirmed', task.parentTaskId, currentRow.sourceRowId);
-    } else {
-      success = await reviewRow(currentRow.id, 'confirmed');
-    }
-
-    if (success) {
-      toast.success(`Row ${currentRow.index + 1} Approved`);
-      if (currentIndex < filteredRows.length - 1) {
-        setCurrentIndex(currentIndex + 1);
-      }
-    } else {
-      toast.error('Failed to approve.');
-    }
-    setProcessing(false);
+  const setColumnStatus = (colName: string, status: 'confirmed' | 'rejected') => {
+    setColumnReviews((prev) => ({
+      ...prev,
+      [colName]: { ...prev[colName], status, comment: status === 'confirmed' ? '' : (prev[colName]?.comment || '') },
+    }));
   };
 
-  const handleReject = async () => {
+  const setColumnComment = (colName: string, comment: string) => {
+    setColumnReviews((prev) => ({
+      ...prev,
+      [colName]: { ...prev[colName], comment },
+    }));
+  };
+
+  const allColumnsReviewed = writeColumns.every((col) => columnReviews[col.name]?.status !== null && columnReviews[col.name]?.status !== undefined);
+  const hasRejections = writeColumns.some((col) => columnReviews[col.name]?.status === 'rejected');
+
+  // Validate: all rejected columns must have comments
+  const allRejectionCommentsProvided = writeColumns
+    .filter((col) => columnReviews[col.name]?.status === 'rejected')
+    .every((col) => columnReviews[col.name]?.comment?.trim());
+
+  const handleSubmitReview = async () => {
     if (!currentRow || !task || !user) return;
-    if (!reviewComment.trim()) {
-      toast.error('Please enter a rejection comment.');
+
+    if (!allColumnsReviewed) {
+      toast.error('Please review all write columns before submitting.');
       return;
     }
+
+    if (hasRejections && !allRejectionCommentsProvided) {
+      toast.error('Please provide a rejection reason for all "Unfinished" columns.');
+      return;
+    }
+
     setProcessing(true);
 
+    // Build columnReviewData
+    const columnReviewData: Record<string, ColumnReviewEntry> = {};
+    for (const col of writeColumns) {
+      const review = columnReviews[col.name];
+      columnReviewData[col.name] = {
+        status: review.status as 'confirmed' | 'rejected',
+        comment: review.status === 'rejected' ? review.comment.trim() : undefined,
+      };
+    }
+
+    const overallStatus: 'confirmed' | 'rejected' = hasRejections ? 'rejected' : 'confirmed';
+
+    // Build combined comment for backward compatibility
+    const combinedComment = hasRejections
+      ? writeColumns
+          .filter((col) => columnReviews[col.name]?.status === 'rejected')
+          .map((col) => `[${col.name}] ${columnReviews[col.name].comment.trim()}`)
+          .join(' | ')
+      : '';
+
     try {
-      if (task.isRejectionTask && task.parentTaskId && currentRow.sourceRowId) {
-        await reviewRejectionRow(currentRow.id, 'rejected', task.parentTaskId, currentRow.sourceRowId, reviewComment.trim());
+      let success: boolean;
+
+      if (overallStatus === 'rejected') {
+        // Rejection flow
+        if (task.isRejectionTask && task.parentTaskId && currentRow.sourceRowId) {
+          success = await reviewRejectionRow(
+            currentRow.id, 'rejected', task.parentTaskId, currentRow.sourceRowId,
+            combinedComment, columnReviewData
+          );
+        } else {
+          await rejectRowAndCopyToRejectionTask(
+            taskId, currentRow.id, combinedComment, task, user.uid, columnReviewData
+          );
+          success = true;
+        }
       } else {
-        await rejectRowAndCopyToRejectionTask(taskId, currentRow.id, reviewComment.trim(), task, user.uid);
+        // Confirm flow
+        if (task.isRejectionTask && task.parentTaskId && currentRow.sourceRowId) {
+          success = await reviewRejectionRow(
+            currentRow.id, 'confirmed', task.parentTaskId, currentRow.sourceRowId,
+            undefined, columnReviewData
+          );
+        } else {
+          success = await reviewRow(currentRow.id, 'confirmed', undefined, columnReviewData);
+        }
       }
-      toast.success(`Row ${currentRow.index + 1} Rejected`);
-      if (currentIndex < filteredRows.length - 1) {
-        setCurrentIndex(currentIndex + 1);
+
+      if (success) {
+        toast.success(`Row ${currentRow.index + 1} review submitted.`);
+        if (currentIndex < filteredRows.length - 1) {
+          setCurrentIndex(currentIndex + 1);
+        }
+      } else {
+        toast.error('Failed to submit review.');
       }
     } catch {
-      toast.error('Failed to reject.');
+      toast.error('Failed to submit review.');
     }
 
     setProcessing(false);
@@ -139,9 +219,9 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
   const reviewStatusBadge = (row: TaskRow) => {
     switch (row.reviewStatus) {
       case 'confirmed':
-        return <Badge variant="default" className="bg-green-600">Approved</Badge>;
+        return <Badge variant="default" className="bg-green-600">Completed</Badge>;
       case 'rejected':
-        return <Badge variant="destructive">Rejected</Badge>;
+        return <Badge variant="destructive">Unfinished</Badge>;
       default:
         return <Badge variant="outline">Unreviewed</Badge>;
     }
@@ -156,6 +236,18 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
       default:
         return <Badge variant="outline">Pending</Badge>;
     }
+  };
+
+  const columnReviewBadge = (colName: string, row: TaskRow) => {
+    const colReview = row.columnReviewData?.[colName];
+    if (!colReview) return null;
+    if (colReview.status === 'confirmed') {
+      return <Badge variant="default" className="bg-green-600 text-xs">Completed</Badge>;
+    }
+    if (colReview.status === 'rejected') {
+      return <Badge variant="destructive" className="text-xs">Unfinished</Badge>;
+    }
+    return null;
   };
 
   return (
@@ -211,7 +303,11 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
               <div className="divide-y divide-emerald-100">
                 {writeColumns.map((col) => (
                   <div key={col.name} className="px-5 py-3">
-                    <p className="text-xs font-medium text-emerald-600 mb-1.5">{col.name}</p>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <p className="text-xs font-medium text-emerald-600">{col.name}</p>
+                      {/* Show existing review badge for already-reviewed rows */}
+                      {currentRow.reviewStatus !== 'pending' && columnReviewBadge(col.name, currentRow)}
+                    </div>
                     {isEditing ? (
                       <Textarea
                         value={editValues[col.name] || ''}
@@ -223,6 +319,49 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
                       <p className="text-base leading-relaxed whitespace-pre-wrap text-gray-900">
                         {currentRow.writeData[col.name] || '-'}
                       </p>
+                    )}
+
+                    {/* Per-column review controls — only for completed rows that are being reviewed */}
+                    {currentRow.workerStatus === 'completed' && !isEditing && (
+                      <div className="mt-2 space-y-2">
+                        <div className="flex gap-2">
+                          <Button
+                            variant={columnReviews[col.name]?.status === 'confirmed' ? 'default' : 'outline'}
+                            size="sm"
+                            className={columnReviews[col.name]?.status === 'confirmed' ? 'bg-green-600 hover:bg-green-700' : ''}
+                            onClick={() => setColumnStatus(col.name, 'confirmed')}
+                          >
+                            <Check className="h-3 w-3 mr-1" />
+                            Completed
+                          </Button>
+                          <Button
+                            variant={columnReviews[col.name]?.status === 'rejected' ? 'destructive' : 'outline'}
+                            size="sm"
+                            onClick={() => setColumnStatus(col.name, 'rejected')}
+                          >
+                            <X className="h-3 w-3 mr-1" />
+                            Unfinished
+                          </Button>
+                        </div>
+
+                        {/* Show rejection comment field when Unfinished is selected */}
+                        {columnReviews[col.name]?.status === 'rejected' && (
+                          <Textarea
+                            value={columnReviews[col.name]?.comment || ''}
+                            onChange={(e) => setColumnComment(col.name, e.target.value)}
+                            placeholder={`Rejection reason for "${col.name}"`}
+                            rows={2}
+                            className="bg-white text-sm"
+                          />
+                        )}
+
+                        {/* Show existing rejection comment from previous reviews */}
+                        {currentRow.columnReviewData?.[col.name]?.comment && currentRow.reviewStatus !== 'pending' && (
+                          <p className="text-xs text-red-600 italic">
+                            Previous comment: {currentRow.columnReviewData[col.name].comment}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))}
@@ -257,39 +396,18 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
             </div>
           )}
 
-          {currentRow.workerStatus === 'completed' && (
-            <div className="mt-4 rounded-lg border bg-gray-50 p-4 space-y-3">
-              <div className="space-y-2">
-                <Label className="text-sm font-semibold">Review Comment (required for rejection)</Label>
-                <Textarea
-                  value={reviewComment}
-                  onChange={(e) => setReviewComment(e.target.value)}
-                  placeholder="Enter reason for rejection"
-                  rows={2}
-                  className="bg-white text-base"
-                />
-              </div>
-
-              <div className="flex gap-2 justify-end">
-                <Button
-                  variant="destructive"
-                  onClick={handleReject}
-                  disabled={processing}
-                  size="lg"
-                >
-                   <X className="h-4 w-4 mr-1" />
-                  Reject
-                </Button>
-                <Button
-                  onClick={handleConfirm}
-                  disabled={processing}
-                  size="lg"
-                  className="bg-green-600 hover:bg-green-700"
-                >
-                  <Check className="h-4 w-4 mr-1" />
-                  Approve
-                </Button>
-              </div>
+          {/* Submit Review button — only for completed rows */}
+          {currentRow.workerStatus === 'completed' && !isEditing && (
+            <div className="mt-4 flex justify-end">
+              <Button
+                onClick={handleSubmitReview}
+                disabled={processing || !allColumnsReviewed || (hasRejections && !allRejectionCommentsProvided)}
+                size="lg"
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                <Send className="h-4 w-4 mr-2" />
+                {processing ? 'Submitting...' : 'Submit Review'}
+              </Button>
             </div>
           )}
         </>

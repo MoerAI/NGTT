@@ -25,6 +25,7 @@ import type {
   TaskRow,
   TaskStatus,
   ColumnConfig,
+  ColumnReviewEntry,
   TaskProgress,
   Role,
 } from '@/lib/types';
@@ -292,7 +293,8 @@ export async function updateRowReviewStatus(
   taskId: string,
   rowId: string,
   reviewStatus: 'confirmed' | 'rejected',
-  reviewComment?: string
+  reviewComment?: string,
+  columnReviewData?: Record<string, ColumnReviewEntry>
 ): Promise<void> {
   const updateData: Record<string, unknown> = {
     reviewStatus,
@@ -301,6 +303,10 @@ export async function updateRowReviewStatus(
 
   if (reviewComment !== undefined) {
     updateData.reviewComment = reviewComment;
+  }
+
+  if (columnReviewData !== undefined) {
+    updateData.columnReviewData = columnReviewData;
   }
 
   // Rejected rows are handled via the rejection task workflow.
@@ -500,7 +506,8 @@ export async function rejectRowAndCopyToRejectionTask(
   rowId: string,
   comment: string,
   originalTask: Task,
-  reviewerUid: string
+  reviewerUid: string,
+  columnReviewData?: Record<string, ColumnReviewEntry>
 ): Promise<string> {
   const rejectionTaskId = await createOrGetRejectionTask(originalTask, reviewerUid);
 
@@ -509,11 +516,15 @@ export async function rejectRowAndCopyToRejectionTask(
 
   const batch = writeBatch(db);
 
-  batch.update(doc(db, 'tasks', originalTaskId, 'rows', rowId), {
+  const originalRowUpdate: Record<string, unknown> = {
     reviewStatus: 'rejected',
     reviewComment: comment,
     updatedAt: serverTimestamp(),
-  });
+  };
+  if (columnReviewData !== undefined) {
+    originalRowUpdate.columnReviewData = columnReviewData;
+  }
+  batch.update(doc(db, 'tasks', originalTaskId, 'rows', rowId), originalRowUpdate);
 
   const existingQ = query(
     collection(db, 'tasks', rejectionTaskId, 'rows'),
@@ -523,7 +534,7 @@ export async function rejectRowAndCopyToRejectionTask(
 
   if (existingSnap.empty) {
     const newRowRef = doc(collection(db, 'tasks', rejectionTaskId, 'rows'));
-    batch.set(newRowRef, {
+    const newRowData: Record<string, unknown> = {
       index: originalRow.index,
       readData: originalRow.readData,
       writeData: originalRow.writeData,
@@ -532,20 +543,28 @@ export async function rejectRowAndCopyToRejectionTask(
       reviewComment: comment,
       sourceRowId: rowId,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (columnReviewData !== undefined) {
+      newRowData.columnReviewData = columnReviewData;
+    }
+    batch.set(newRowRef, newRowData);
 
     batch.update(doc(db, 'tasks', rejectionTaskId), {
       totalRows: (await getTaskRows(rejectionTaskId)).length + 1,
     });
   } else {
     const existingRowId = existingSnap.docs[0].id;
-    batch.update(doc(db, 'tasks', rejectionTaskId, 'rows', existingRowId), {
+    const existingRowUpdate: Record<string, unknown> = {
       writeData: originalRow.writeData,
       workerStatus: 'pending',
       reviewStatus: 'pending',
       reviewComment: comment,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (columnReviewData !== undefined) {
+      existingRowUpdate.columnReviewData = columnReviewData;
+    }
+    batch.update(doc(db, 'tasks', rejectionTaskId, 'rows', existingRowId), existingRowUpdate);
   }
 
   await batch.commit();
@@ -583,7 +602,8 @@ export async function reviewRejectionTaskRow(
   status: 'confirmed' | 'rejected',
   originalTaskId: string,
   sourceRowId: string,
-  comment?: string
+  comment?: string,
+  columnReviewData?: Record<string, ColumnReviewEntry>
 ): Promise<void> {
   const batch = writeBatch(db);
 
@@ -592,6 +612,7 @@ export async function reviewRejectionTaskRow(
     updatedAt: serverTimestamp(),
   };
   if (comment !== undefined) rejectionUpdate.reviewComment = comment;
+  if (columnReviewData !== undefined) rejectionUpdate.columnReviewData = columnReviewData;
   batch.update(doc(db, 'tasks', rejectionTaskId, 'rows', rowId), rejectionUpdate);
 
   const originalUpdate: Record<string, unknown> = {
@@ -599,6 +620,7 @@ export async function reviewRejectionTaskRow(
     updatedAt: serverTimestamp(),
   };
   if (comment !== undefined) originalUpdate.reviewComment = comment;
+  if (columnReviewData !== undefined) originalUpdate.columnReviewData = columnReviewData;
   if (status === 'confirmed') {
     originalUpdate.workerStatus = 'completed';
   }

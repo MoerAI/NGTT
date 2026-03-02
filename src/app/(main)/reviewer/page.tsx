@@ -41,8 +41,8 @@ function TaskCardWithProgress({ task, onClick }: { task: Task; onClick: () => vo
             <div className="flex gap-4 text-xs text-muted-foreground">
               <span>Done: {progress.completedRows}</span>
               <span>PASS: {progress.passedRows}</span>
-              <span>Approved: {progress.confirmedRows}</span>
-              <span>Rejected: {progress.rejectedRows}</span>
+              <span>Completed: {progress.confirmedRows}</span>
+              <span>Unfinished: {progress.rejectedRows}</span>
             </div>
           </>
         )}
