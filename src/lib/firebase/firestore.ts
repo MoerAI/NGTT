@@ -306,7 +306,7 @@ export async function updateRowReviewStatus(
   }
 
   if (columnReviewData !== undefined) {
-    updateData.columnReviewData = columnReviewData;
+    updateData.columnReviewData = removeUndefined(columnReviewData as unknown as Record<string, unknown>);
   }
 
   // Rejected rows are handled via the rejection task workflow.
@@ -516,13 +516,17 @@ export async function rejectRowAndCopyToRejectionTask(
 
   const batch = writeBatch(db);
 
+  const sanitizedColumnReview = columnReviewData
+    ? removeUndefined(columnReviewData as unknown as Record<string, unknown>)
+    : undefined;
+
   const originalRowUpdate: Record<string, unknown> = {
     reviewStatus: 'rejected',
     reviewComment: comment,
     updatedAt: serverTimestamp(),
   };
-  if (columnReviewData !== undefined) {
-    originalRowUpdate.columnReviewData = columnReviewData;
+  if (sanitizedColumnReview !== undefined) {
+    originalRowUpdate.columnReviewData = sanitizedColumnReview;
   }
   batch.update(doc(db, 'tasks', originalTaskId, 'rows', rowId), originalRowUpdate);
 
@@ -544,8 +548,8 @@ export async function rejectRowAndCopyToRejectionTask(
       sourceRowId: rowId,
       updatedAt: serverTimestamp(),
     };
-    if (columnReviewData !== undefined) {
-      newRowData.columnReviewData = columnReviewData;
+    if (sanitizedColumnReview !== undefined) {
+      newRowData.columnReviewData = sanitizedColumnReview;
     }
     batch.set(newRowRef, newRowData);
 
@@ -561,8 +565,8 @@ export async function rejectRowAndCopyToRejectionTask(
       reviewComment: comment,
       updatedAt: serverTimestamp(),
     };
-    if (columnReviewData !== undefined) {
-      existingRowUpdate.columnReviewData = columnReviewData;
+    if (sanitizedColumnReview !== undefined) {
+      existingRowUpdate.columnReviewData = sanitizedColumnReview;
     }
     batch.update(doc(db, 'tasks', rejectionTaskId, 'rows', existingRowId), existingRowUpdate);
   }
@@ -607,12 +611,16 @@ export async function reviewRejectionTaskRow(
 ): Promise<void> {
   const batch = writeBatch(db);
 
+  const sanitizedColumnReview = columnReviewData
+    ? removeUndefined(columnReviewData as unknown as Record<string, unknown>)
+    : undefined;
+
   const rejectionUpdate: Record<string, unknown> = {
     reviewStatus: status,
     updatedAt: serverTimestamp(),
   };
   if (comment !== undefined) rejectionUpdate.reviewComment = comment;
-  if (columnReviewData !== undefined) rejectionUpdate.columnReviewData = columnReviewData;
+  if (sanitizedColumnReview !== undefined) rejectionUpdate.columnReviewData = sanitizedColumnReview;
   batch.update(doc(db, 'tasks', rejectionTaskId, 'rows', rowId), rejectionUpdate);
 
   const originalUpdate: Record<string, unknown> = {
@@ -620,7 +628,7 @@ export async function reviewRejectionTaskRow(
     updatedAt: serverTimestamp(),
   };
   if (comment !== undefined) originalUpdate.reviewComment = comment;
-  if (columnReviewData !== undefined) originalUpdate.columnReviewData = columnReviewData;
+  if (sanitizedColumnReview !== undefined) originalUpdate.columnReviewData = sanitizedColumnReview;
   if (status === 'confirmed') {
     originalUpdate.workerStatus = 'completed';
   }

@@ -115,14 +115,17 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
 
     setProcessing(true);
 
-    // Build columnReviewData
+    // Build columnReviewData (Firestore rejects undefined values, so omit comment for confirmed columns)
     const columnReviewData: Record<string, ColumnReviewEntry> = {};
     for (const col of writeColumns) {
       const review = columnReviews[col.name];
-      columnReviewData[col.name] = {
+      const entry: ColumnReviewEntry = {
         status: review.status as 'confirmed' | 'rejected',
-        comment: review.status === 'rejected' ? review.comment.trim() : undefined,
       };
+      if (review.status === 'rejected' && review.comment.trim()) {
+        entry.comment = review.comment.trim();
+      }
+      columnReviewData[col.name] = entry;
     }
 
     const overallStatus: 'confirmed' | 'rejected' = hasRejections ? 'rejected' : 'confirmed';
