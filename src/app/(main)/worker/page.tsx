@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useUserTasks, useTaskProgress } from '@/lib/hooks/useTask';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { ProgressBar } from '@/components/common/ProgressBar';
 import type { Task } from '@/lib/types';
 
@@ -13,12 +12,7 @@ function TaskCardWithProgress({ task, onClick }: { task: Task; onClick: () => vo
   return (
     <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={onClick}>
       <CardHeader className="pb-3">
-        <div className="flex items-center gap-2">
-          <CardTitle className="text-lg">{task.name}</CardTitle>
-          {task.isRejectionTask && (
-            <Badge variant="destructive" className="text-xs">Rejections</Badge>
-          )}
-        </div>
+        <CardTitle className="text-lg">{task.name}</CardTitle>
         {task.description && (
           <p className="text-sm text-muted-foreground">{task.description}</p>
         )}

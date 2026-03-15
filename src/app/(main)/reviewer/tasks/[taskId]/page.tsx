@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, use } from 'react';
-import { rejectRowAndCopyToRejectionTask } from '@/lib/firebase/firestore';
 import { useRows } from '@/lib/hooks/useRows';
 import { useTaskDetail } from '@/lib/hooks/useTask';
 import { useAuth } from '@/lib/hooks/useAuth';
@@ -25,7 +24,7 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
   const { taskId } = use(params);
   const { user } = useAuth();
   const { task } = useTaskDetail(taskId);
-  const { rows, loading: rowsLoading, reviewRow, reviewRejectionRow, saveRow } = useRows(taskId);
+  const { rows, loading: rowsLoading, reviewRow, saveRow } = useRows(taskId);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [processing, setProcessing] = useState(false);
   const [jumpInput, setJumpInput] = useState('');
@@ -139,32 +138,12 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
       : '';
 
     try {
-      let success: boolean;
-
-      if (overallStatus === 'rejected') {
-        // Rejection flow
-        if (task.isRejectionTask && task.parentTaskId && currentRow.sourceRowId) {
-          success = await reviewRejectionRow(
-            currentRow.id, 'rejected', task.parentTaskId, currentRow.sourceRowId,
-            combinedComment, columnReviewData
-          );
-        } else {
-          await rejectRowAndCopyToRejectionTask(
-            taskId, currentRow.id, combinedComment, task, user.uid, columnReviewData
-          );
-          success = true;
-        }
-      } else {
-        // Confirm flow
-        if (task.isRejectionTask && task.parentTaskId && currentRow.sourceRowId) {
-          success = await reviewRejectionRow(
-            currentRow.id, 'confirmed', task.parentTaskId, currentRow.sourceRowId,
-            undefined, columnReviewData
-          );
-        } else {
-          success = await reviewRow(currentRow.id, 'confirmed', undefined, columnReviewData);
-        }
-      }
+      const success = await reviewRow(
+        currentRow.id,
+        overallStatus,
+        overallStatus === 'rejected' ? combinedComment : undefined,
+        columnReviewData
+      );
 
       if (success) {
         toast.success(`Row ${currentRow.index + 1} review submitted.`);
@@ -257,12 +236,7 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
     <div className="max-w-4xl mx-auto">
       <div className="flex items-center justify-between mb-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold">{task.name}</h1>
-            {task.isRejectionTask && (
-              <Badge variant="destructive" className="text-xs">Rejections</Badge>
-            )}
-          </div>
+          <h1 className="text-xl font-bold">{task.name}</h1>
           <p className="text-sm text-muted-foreground">Review Screen</p>
         </div>
       </div>

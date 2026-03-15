@@ -43,44 +43,41 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
     if (!task) return;
 
     try {
-      const reviewedRows = rows.filter((r) => r.reviewStatus !== 'pending');
+      const exportRows = rows.filter((r) => r.workerStatus === 'completed' || r.workerStatus === 'passed');
 
-      if (reviewedRows.length === 0) {
-        toast.error('No reviewed data available.');
+      if (exportRows.length === 0) {
+        toast.error('No completed data available for export.');
         return;
       }
 
-      // Include ALL columns (hidden + read + write)
       const allColumns = task.columns;
       const writeColumns = task.columns.filter((c) => c.mode === 'write');
 
-      // Headers: all column names + per-write-column review status + rejection reason
       const headers = [
         ...allColumns.map((c) => c.name),
         ...writeColumns.flatMap((c) => [`${c.name}_Review`, `${c.name}_Reject Reason`]),
       ];
 
-      const csvRows = reviewedRows.map((row) => {
+      const csvRows = exportRows.map((row) => {
         const rowData: Record<string, string> = {};
 
-        // Populate all columns (hidden, read, write)
         for (const col of allColumns) {
           if (col.mode === 'write') {
             rowData[col.name] = row.writeData[col.name] || '';
           } else {
-            // hidden and read columns are both stored in readData
             rowData[col.name] = row.readData[col.name] || '';
           }
         }
 
-        // Per-column review results
         for (const col of writeColumns) {
           const colReview = row.columnReviewData?.[col.name];
           if (colReview) {
             rowData[`${col.name}_Review`] = colReview.status === 'confirmed' ? 'Completed' : 'Unfinished';
             rowData[`${col.name}_Reject Reason`] = colReview.comment || '';
+          } else if (row.reviewStatus === 'pending') {
+            rowData[`${col.name}_Review`] = 'Unreviewed';
+            rowData[`${col.name}_Reject Reason`] = '';
           } else {
-            // Backward compatibility: use row-level review status
             rowData[`${col.name}_Review`] = row.reviewStatus === 'confirmed' ? 'Completed' : 'Unfinished';
             rowData[`${col.name}_Reject Reason`] = row.reviewStatus === 'rejected' ? (row.reviewComment || '') : '';
           }
@@ -91,7 +88,7 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
 
       const csvContent = generateCsv(headers, csvRows);
       downloadCsv(`${task.name}_export.csv`, csvContent);
-      toast.success(`Downloaded ${reviewedRows.length} reviewed entries.`);
+      toast.success(`Downloaded ${exportRows.length} entries.`);
     } catch {
       toast.error('Failed to export CSV.');
     }

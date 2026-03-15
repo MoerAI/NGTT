@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo, use } from 'react';
+import { useEffect, useState, use } from 'react';
 import { useTaskDetail } from '@/lib/hooks/useTask';
 import { useRows } from '@/lib/hooks/useRows';
 import { Button } from '@/components/ui/button';
@@ -19,16 +19,13 @@ import type { ColumnConfig } from '@/lib/types';
 export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: string }> }) {
   const { taskId } = use(params);
   const { task } = useTaskDetail(taskId);
-  const { rows: allRows, loading: rowsLoading, saveRow, passRow, saveRejectionRow } = useRows(taskId);
+  const { rows: allRows, loading: rowsLoading, saveRow, passRow } = useRows(taskId);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [writeValues, setWriteValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [jumpInput, setJumpInput] = useState('');
 
-  const rows = useMemo(() => {
-    if (task?.isRejectionTask) return allRows;
-    return allRows.filter((r) => r.reviewStatus !== 'rejected');
-  }, [allRows, task?.isRejectionTask]);
+  const rows = allRows;
 
   const currentRow = rows[currentIndex];
 
@@ -81,12 +78,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
     if (!currentRow || !validateWriteData()) return;
     setSaving(true);
 
-    let success: boolean;
-    if (task?.isRejectionTask && task.parentTaskId && currentRow.sourceRowId) {
-      success = await saveRejectionRow(currentRow.id, writeValues, task.parentTaskId, currentRow.sourceRowId);
-    } else {
-      success = await saveRow(currentRow.id, writeValues);
-    }
+    const success = await saveRow(currentRow.id, writeValues);
 
     if (success) {
       toast.success('Saved.');
@@ -172,7 +164,7 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
         )}
       </div>
 
-      {currentRow?.reviewComment && (currentRow.reviewStatus === 'rejected' || task.isRejectionTask) && (
+      {currentRow?.reviewComment && currentRow.reviewStatus === 'rejected' && (
         <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-3 mb-3">
           <p className="text-sm text-red-700 font-semibold">Reviewer Comment:</p>
           <p className="text-sm text-red-800 mt-1">{currentRow.reviewComment}</p>

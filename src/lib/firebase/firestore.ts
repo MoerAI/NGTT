@@ -2,7 +2,6 @@ import {
   collection,
   doc,
   addDoc,
-  setDoc,
   getDoc,
   getDocs,
   updateDoc,
@@ -13,9 +12,6 @@ import {
   writeBatch,
   serverTimestamp,
   onSnapshot,
-  type DocumentData,
-  type QueryConstraint,
-  Timestamp,
 } from 'firebase/firestore';
 import { db } from './config';
 import type {
@@ -23,8 +19,6 @@ import type {
   GroupMember,
   Task,
   TaskRow,
-  TaskStatus,
-  ColumnConfig,
   ColumnReviewEntry,
   TaskProgress,
   Role,
@@ -285,6 +279,9 @@ export async function updateRowWriteData(
   await updateDoc(doc(db, 'tasks', taskId, 'rows', rowId), {
     writeData,
     workerStatus,
+    reviewStatus: 'pending',
+    reviewComment: '',
+    columnReviewData: {},
     updatedAt: serverTimestamp(),
   });
 }
@@ -309,8 +306,10 @@ export async function updateRowReviewStatus(
     updateData.columnReviewData = removeUndefined(columnReviewData as unknown as Record<string, unknown>);
   }
 
-  // Rejected rows are handled via the rejection task workflow.
-  // Do NOT reset workerStatus here — the rejection task manages re-work.
+  // When rejected, reset workerStatus to 'pending' so worker can re-work in the same task.
+  if (reviewStatus === 'rejected') {
+    updateData.workerStatus = 'pending';
+  }
 
   await updateDoc(doc(db, 'tasks', taskId, 'rows', rowId), updateData);
 }
@@ -463,176 +462,4 @@ export function subscribeToUserTasks(
   });
 }
 
-// ============================================================
-// Rejection Task Workflow
-// ============================================================
 
-export async function createOrGetRejectionTask(
-  originalTask: Task,
-  reviewerUid: string
-): Promise<string> {
-  const q = query(
-    collection(db, 'tasks'),
-    where('parentTaskId', '==', originalTask.id),
-    where('isRejectionTask', '==', true)
-  );
-  const snap = await getDocs(q);
-
-  if (!snap.empty) return snap.docs[0].id;
-
-  const rejectionData = removeUndefined({
-    groupId: originalTask.groupId,
-    name: `${originalTask.name}_Rejections`,
-    description: `Collection of rejected items from [${originalTask.name}]`,
-    csvFileName: originalTask.csvFileName,
-    columns: originalTask.columns,
-    workerUid: originalTask.workerUid,
-    totalRows: 0,
-    status: 'active' as TaskStatus,
-    createdBy: reviewerUid,
-    parentTaskId: originalTask.id,
-    isRejectionTask: true,
-  } as Record<string, unknown>);
-
-  const ref = await addDoc(collection(db, 'tasks'), {
-    ...rejectionData,
-    createdAt: serverTimestamp(),
-  });
-  return ref.id;
-}
-
-export async function rejectRowAndCopyToRejectionTask(
-  originalTaskId: string,
-  rowId: string,
-  comment: string,
-  originalTask: Task,
-  reviewerUid: string,
-  columnReviewData?: Record<string, ColumnReviewEntry>
-): Promise<string> {
-  const rejectionTaskId = await createOrGetRejectionTask(originalTask, reviewerUid);
-
-  const originalRow = await getTaskRow(originalTaskId, rowId);
-  if (!originalRow) throw new Error('Row not found.');
-
-  const batch = writeBatch(db);
-
-  const sanitizedColumnReview = columnReviewData
-    ? removeUndefined(columnReviewData as unknown as Record<string, unknown>)
-    : undefined;
-
-  const originalRowUpdate: Record<string, unknown> = {
-    reviewStatus: 'rejected',
-    reviewComment: comment,
-    updatedAt: serverTimestamp(),
-  };
-  if (sanitizedColumnReview !== undefined) {
-    originalRowUpdate.columnReviewData = sanitizedColumnReview;
-  }
-  batch.update(doc(db, 'tasks', originalTaskId, 'rows', rowId), originalRowUpdate);
-
-  const existingQ = query(
-    collection(db, 'tasks', rejectionTaskId, 'rows'),
-    where('sourceRowId', '==', rowId)
-  );
-  const existingSnap = await getDocs(existingQ);
-
-  if (existingSnap.empty) {
-    const newRowRef = doc(collection(db, 'tasks', rejectionTaskId, 'rows'));
-    const newRowData: Record<string, unknown> = {
-      index: originalRow.index,
-      readData: originalRow.readData,
-      writeData: originalRow.writeData,
-      workerStatus: 'pending',
-      reviewStatus: 'pending',
-      reviewComment: comment,
-      sourceRowId: rowId,
-      updatedAt: serverTimestamp(),
-    };
-    if (sanitizedColumnReview !== undefined) {
-      newRowData.columnReviewData = sanitizedColumnReview;
-    }
-    batch.set(newRowRef, newRowData);
-
-    batch.update(doc(db, 'tasks', rejectionTaskId), {
-      totalRows: (await getTaskRows(rejectionTaskId)).length + 1,
-    });
-  } else {
-    const existingRowId = existingSnap.docs[0].id;
-    const existingRowUpdate: Record<string, unknown> = {
-      writeData: originalRow.writeData,
-      workerStatus: 'pending',
-      reviewStatus: 'pending',
-      reviewComment: comment,
-      updatedAt: serverTimestamp(),
-    };
-    if (sanitizedColumnReview !== undefined) {
-      existingRowUpdate.columnReviewData = sanitizedColumnReview;
-    }
-    batch.update(doc(db, 'tasks', rejectionTaskId, 'rows', existingRowId), existingRowUpdate);
-  }
-
-  await batch.commit();
-  return rejectionTaskId;
-}
-
-export async function saveRejectionTaskRow(
-  rejectionTaskId: string,
-  rowId: string,
-  writeData: Record<string, string>,
-  originalTaskId: string,
-  sourceRowId: string
-): Promise<void> {
-  const batch = writeBatch(db);
-
-  batch.update(doc(db, 'tasks', rejectionTaskId, 'rows', rowId), {
-    writeData,
-    workerStatus: 'completed',
-    updatedAt: serverTimestamp(),
-  });
-
-  batch.update(doc(db, 'tasks', originalTaskId, 'rows', sourceRowId), {
-    writeData,
-    workerStatus: 'completed',
-    reviewStatus: 'pending',
-    updatedAt: serverTimestamp(),
-  });
-
-  await batch.commit();
-}
-
-export async function reviewRejectionTaskRow(
-  rejectionTaskId: string,
-  rowId: string,
-  status: 'confirmed' | 'rejected',
-  originalTaskId: string,
-  sourceRowId: string,
-  comment?: string,
-  columnReviewData?: Record<string, ColumnReviewEntry>
-): Promise<void> {
-  const batch = writeBatch(db);
-
-  const sanitizedColumnReview = columnReviewData
-    ? removeUndefined(columnReviewData as unknown as Record<string, unknown>)
-    : undefined;
-
-  const rejectionUpdate: Record<string, unknown> = {
-    reviewStatus: status,
-    updatedAt: serverTimestamp(),
-  };
-  if (comment !== undefined) rejectionUpdate.reviewComment = comment;
-  if (sanitizedColumnReview !== undefined) rejectionUpdate.columnReviewData = sanitizedColumnReview;
-  batch.update(doc(db, 'tasks', rejectionTaskId, 'rows', rowId), rejectionUpdate);
-
-  const originalUpdate: Record<string, unknown> = {
-    reviewStatus: status,
-    updatedAt: serverTimestamp(),
-  };
-  if (comment !== undefined) originalUpdate.reviewComment = comment;
-  if (sanitizedColumnReview !== undefined) originalUpdate.columnReviewData = sanitizedColumnReview;
-  if (status === 'confirmed') {
-    originalUpdate.workerStatus = 'completed';
-  }
-  batch.update(doc(db, 'tasks', originalTaskId, 'rows', sourceRowId), originalUpdate);
-
-  await batch.commit();
-}
