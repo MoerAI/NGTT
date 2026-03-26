@@ -72,6 +72,8 @@ export interface Task {
   parentTaskId?: string;
   /** true when this task is a rejection collection task */
   isRejectionTask?: boolean;
+  /** false = "I can't do" skip button is hidden for workers (default: true) */
+  allowSkip?: boolean;
 }
 
 // --- Row ---

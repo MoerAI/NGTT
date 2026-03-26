@@ -8,6 +8,7 @@ import { getAdminGroup } from '@/lib/utils/roleUtils';
 import { parseCsvFile, type CsvParseResult } from '@/lib/utils/csvParser';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -30,6 +31,7 @@ export default function TaskCreatePage() {
   const [csvData, setCsvData] = useState<CsvParseResult | null>(null);
   const [columns, setColumns] = useState<ColumnConfig[]>([]);
   const [workerUid, setWorkerUid] = useState('');
+  const [disableSkip, setDisableSkip] = useState(false);
 
   const handleFileUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -165,6 +167,7 @@ export default function TaskCreatePage() {
       totalRows: csvData.totalRows,
       status: 'active',
       createdBy: user.uid,
+      allowSkip: !disableSkip,
     };
 
     try {
@@ -380,6 +383,29 @@ export default function TaskCreatePage() {
                 {index < columns.length - 1 && <Separator />}
               </div>
             ))}
+          </CardContent>
+        </Card>
+      )}
+
+      {columns.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Task Options</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center space-x-2">
+              <Checkbox
+                id="disable-skip"
+                checked={disableSkip}
+                onCheckedChange={(checked) => setDisableSkip(checked === true)}
+              />
+              <Label htmlFor="disable-skip" className="cursor-pointer">
+                I can&apos;t do 비활성화
+              </Label>
+            </div>
+            <p className="text-xs text-muted-foreground mt-2">
+              체크 시 작업자가 &quot;I can&apos;t do&quot; 버튼을 사용할 수 없습니다.
+            </p>
           </CardContent>
         </Card>
       )}

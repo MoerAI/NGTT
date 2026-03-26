@@ -210,14 +210,18 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
       </div>
 
       <div className="flex justify-between items-center mt-4">
-        <Button
-          variant="destructive"
-          onClick={handlePass}
-          disabled={saving}
-        >
-          <SkipForward className="h-4 w-4 mr-2" />
-          I can&apos;t do
-        </Button>
+        {task.allowSkip !== false ? (
+          <Button
+            variant="destructive"
+            onClick={handlePass}
+            disabled={saving}
+          >
+            <SkipForward className="h-4 w-4 mr-2" />
+            I can&apos;t do
+          </Button>
+        ) : (
+          <div />
+        )}
         <Button
           onClick={handleSaveAndNext}
           disabled={!isAllWriteFilled || saving}
