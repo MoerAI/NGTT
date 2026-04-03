@@ -307,8 +307,11 @@ export async function updateRowReviewStatus(
   }
 
   // When rejected, reset workerStatus to 'pending' so worker can re-work in the same task.
+  // When confirmed, ensure workerStatus is 'completed' (needed when re-confirming a previously rejected row).
   if (reviewStatus === 'rejected') {
     updateData.workerStatus = 'pending';
+  } else if (reviewStatus === 'confirmed') {
+    updateData.workerStatus = 'completed';
   }
 
   await updateDoc(doc(db, 'tasks', taskId, 'rows', rowId), updateData);

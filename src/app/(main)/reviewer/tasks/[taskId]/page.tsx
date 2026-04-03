@@ -267,7 +267,7 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
             <div className="bg-emerald-50">
               <div className="px-4 py-2 bg-emerald-100/70 border-b border-emerald-200 flex items-center justify-between">
                 <span className="text-sm font-semibold text-emerald-800">📝 Worker Input Data</span>
-                {currentRow?.workerStatus === 'completed' && !isEditing && (
+                {(currentRow?.workerStatus === 'completed' || currentRow?.reviewStatus === 'rejected') && !isEditing && (
                   <Button variant="outline" size="sm" onClick={() => {
                     setIsEditing(true);
                     setEditValues(currentRow.writeData || {});
@@ -299,7 +299,7 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
                     )}
 
                     {/* Per-column review controls — only for completed rows that are being reviewed */}
-                    {currentRow.workerStatus === 'completed' && !isEditing && (
+                    {(currentRow.workerStatus === 'completed' || currentRow.reviewStatus === 'rejected') && !isEditing && (
                       <div className="mt-2 space-y-2">
                         <div className="flex gap-2">
                           <Button
@@ -373,8 +373,8 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
             </div>
           )}
 
-          {/* Submit Review button — only for completed rows */}
-          {currentRow.workerStatus === 'completed' && !isEditing && (
+          {/* Submit Review button — only for completed or rejected rows */}
+          {(currentRow.workerStatus === 'completed' || currentRow.reviewStatus === 'rejected') && !isEditing && (
             <div className="mt-4 flex justify-end">
               <Button
                 onClick={handleSubmitReview}

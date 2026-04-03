@@ -13,8 +13,8 @@ export async function login(page: Page) {
 
   await page.goto('/login');
   await expect(page.locator('text=NLP GT Tool')).toBeVisible();
-  await page.getByLabel('이메일').fill(email);
-  await page.getByLabel('비밀번호').fill(password);
-  await page.getByRole('button', { name: '이메일로 로그인' }).click();
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in with Email' }).click();
   await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 30_000 });
 }

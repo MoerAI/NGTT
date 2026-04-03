@@ -43,7 +43,7 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
     if (!task) return;
 
     try {
-      const exportRows = rows.filter((r) => r.workerStatus === 'completed' || r.workerStatus === 'passed');
+      const exportRows = rows.filter((r) => r.workerStatus === 'completed' || r.workerStatus === 'passed' || r.reviewStatus === 'rejected');
 
       if (exportRows.length === 0) {
         toast.error('No completed data available for export.');
@@ -56,6 +56,7 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
       const headers = [
         ...allColumns.map((c) => c.name),
         ...writeColumns.flatMap((c) => [`${c.name}_Review`, `${c.name}_Reject Reason`]),
+        'Review_Comment',
       ];
 
       const csvRows = exportRows.map((row) => {
@@ -82,6 +83,8 @@ export default function TaskDetailPage({ params }: { params: Promise<{ taskId: s
             rowData[`${col.name}_Reject Reason`] = row.reviewStatus === 'rejected' ? (row.reviewComment || '') : '';
           }
         }
+
+        rowData['Review_Comment'] = row.reviewComment || '';
 
         return rowData;
       });
