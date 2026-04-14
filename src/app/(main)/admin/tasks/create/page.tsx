@@ -44,7 +44,7 @@ export default function TaskCreatePage() {
       setColumns(
         result.headers.map((name) => ({
           name,
-          mode: 'read' as ColumnMode,
+          mode: 'hidden' as ColumnMode,
         }))
       );
       toast.success(`Loaded CSV file (${result.totalRows} rows, ${result.headers.length} columns).`);
