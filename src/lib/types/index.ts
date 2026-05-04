@@ -74,6 +74,8 @@ export interface Task {
   isRejectionTask?: boolean;
   /** false = "I can't do" skip button is hidden for workers (default: true) */
   allowSkip?: boolean;
+  /** true = render Read/Write sections alternating in column order; false/undefined = legacy grouped layout */
+  alternatingMode?: boolean;
 }
 
 // --- Row ---

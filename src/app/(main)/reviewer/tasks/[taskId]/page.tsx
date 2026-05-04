@@ -13,11 +13,29 @@ import { Separator } from '@/components/ui/separator';
 import { ProgressBar } from '@/components/common/ProgressBar';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, ArrowRight, Check, X, Pencil, Send } from 'lucide-react';
-import type { TaskRow, ColumnReviewEntry } from '@/lib/types';
+import type { TaskRow, ColumnReviewEntry, ColumnConfig } from '@/lib/types';
 
 interface ColumnReviewState {
   status: 'confirmed' | 'rejected' | null;
   comment: string;
+}
+
+type ColumnGroup =
+  | { mode: 'read'; columns: ColumnConfig[] }
+  | { mode: 'write'; columns: ColumnConfig[] };
+
+function groupConsecutiveColumns(columns: ColumnConfig[]): ColumnGroup[] {
+  const groups: ColumnGroup[] = [];
+  for (const col of columns) {
+    if (col.mode !== 'read' && col.mode !== 'write') continue;
+    const last = groups[groups.length - 1];
+    if (last && last.mode === col.mode) {
+      last.columns.push(col);
+    } else {
+      groups.push({ mode: col.mode, columns: [col] });
+    }
+  }
+  return groups;
 }
 
 export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId: string }> }) {
@@ -45,6 +63,9 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
 
   const readColumns = task?.columns.filter((c) => c.mode === 'read') || [];
   const writeColumns = task?.columns.filter((c) => c.mode === 'write') || [];
+  const alternatingGroups = task?.alternatingMode
+    ? groupConsecutiveColumns(task.columns)
+    : null;
 
   // Initialize per-column review state when row changes
   useEffect(() => {
@@ -245,14 +266,14 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
         <p className="text-center text-muted-foreground py-12">No items for this filter.</p>
       ) : currentRow ? (
         <>
-          <div className="rounded-lg border overflow-hidden">
-            {readColumns.length > 0 && (
-              <div className="bg-blue-50 border-b border-blue-100">
+          {(() => {
+            const renderReadSection = (cols: ColumnConfig[], key: string) => (
+              <div key={key} className="bg-blue-50">
                 <div className="px-4 py-2 bg-blue-100/70 border-b border-blue-200">
                   <span className="text-sm font-semibold text-blue-800">📖 Read Section</span>
                 </div>
                 <div className="divide-y divide-blue-100">
-                  {readColumns.map((col) => (
+                  {cols.map((col) => (
                     <div key={col.name} className="px-5 py-3">
                       <p className="text-xs font-medium text-blue-600 mb-1.5">{col.name}</p>
                       <p className="text-base leading-relaxed whitespace-pre-wrap text-gray-900">
@@ -262,88 +283,103 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
                   ))}
                 </div>
               </div>
-            )}
+            );
 
-            <div className="bg-emerald-50">
-              <div className="px-4 py-2 bg-emerald-100/70 border-b border-emerald-200 flex items-center justify-between">
-                <span className="text-sm font-semibold text-emerald-800">📝 Worker Input Data</span>
-                {(currentRow?.workerStatus === 'completed' || currentRow?.reviewStatus === 'rejected') && !isEditing && (
-                  <Button variant="outline" size="sm" onClick={() => {
-                    setIsEditing(true);
-                    setEditValues(currentRow.writeData || {});
-                  }}>
-                    <Pencil className="h-3 w-3 mr-1" />
-                    Edit
-                  </Button>
-                )}
-              </div>
-              <div className="divide-y divide-emerald-100">
-                {writeColumns.map((col) => (
-                  <div key={col.name} className="px-5 py-3">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <p className="text-xs font-medium text-emerald-600">{col.name}</p>
-                      {/* Show existing review badge for already-reviewed rows */}
-                      {currentRow.reviewStatus !== 'pending' && columnReviewBadge(col.name, currentRow)}
-                    </div>
-                    {isEditing ? (
-                      <Textarea
-                        value={editValues[col.name] || ''}
-                        onChange={(e) => setEditValues(prev => ({ ...prev, [col.name]: e.target.value }))}
-                        rows={3}
-                        className="bg-white text-base leading-relaxed"
-                      />
-                    ) : (
-                      <p className="text-base leading-relaxed whitespace-pre-wrap text-gray-900">
-                        {currentRow.writeData[col.name] || '-'}
-                      </p>
-                    )}
-
-                    {/* Per-column review controls — only for completed rows that are being reviewed */}
-                    {(currentRow.workerStatus === 'completed' || currentRow.reviewStatus === 'rejected') && !isEditing && (
-                      <div className="mt-2 space-y-2">
-                        <div className="flex gap-2">
-                          <Button
-                            variant={columnReviews[col.name]?.status === 'confirmed' ? 'default' : 'outline'}
-                            size="sm"
-                            className={columnReviews[col.name]?.status === 'confirmed' ? 'bg-green-600 hover:bg-green-700' : ''}
-                            onClick={() => setColumnStatus(col.name, 'confirmed')}
-                          >
-                            <Check className="h-3 w-3 mr-1" />
-                            Completed
-                          </Button>
-                          <Button
-                            variant={columnReviews[col.name]?.status === 'rejected' ? 'destructive' : 'outline'}
-                            size="sm"
-                            onClick={() => setColumnStatus(col.name, 'rejected')}
-                          >
-                            <X className="h-3 w-3 mr-1" />
-                            Unfinished
-                          </Button>
-                        </div>
-
-                        {/* Show rejection comment field when Unfinished is selected */}
-                        {columnReviews[col.name]?.status === 'rejected' && (
-                          <Textarea
-                            value={columnReviews[col.name]?.comment || ''}
-                            onChange={(e) => setColumnComment(col.name, e.target.value)}
-                            placeholder={`Rejection reason for "${col.name}"`}
-                            rows={2}
-                            className="bg-white text-sm"
-                          />
-                        )}
-
-                        {/* Show existing rejection comment from previous reviews */}
-                        {currentRow.columnReviewData?.[col.name]?.comment && currentRow.reviewStatus !== 'pending' && (
-                          <p className="text-xs text-red-600 italic">
-                            Previous comment: {currentRow.columnReviewData[col.name].comment}
-                          </p>
-                        )}
+            const renderWriteSection = (cols: ColumnConfig[], key: string) => (
+              <div key={key} className="bg-emerald-50">
+                <div className="px-4 py-2 bg-emerald-100/70 border-b border-emerald-200 flex items-center justify-between">
+                  <span className="text-sm font-semibold text-emerald-800">📝 Worker Input Data</span>
+                  {(currentRow?.workerStatus === 'completed' || currentRow?.reviewStatus === 'rejected') && !isEditing && (
+                    <Button variant="outline" size="sm" onClick={() => {
+                      setIsEditing(true);
+                      setEditValues(currentRow.writeData || {});
+                    }}>
+                      <Pencil className="h-3 w-3 mr-1" />
+                      Edit
+                    </Button>
+                  )}
+                </div>
+                <div className="divide-y divide-emerald-100">
+                  {cols.map((col) => (
+                    <div key={col.name} className="px-5 py-3">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <p className="text-xs font-medium text-emerald-600">{col.name}</p>
+                        {currentRow.reviewStatus !== 'pending' && columnReviewBadge(col.name, currentRow)}
                       </div>
-                    )}
-                  </div>
-                ))}
+                      {isEditing ? (
+                        <Textarea
+                          value={editValues[col.name] || ''}
+                          onChange={(e) => setEditValues(prev => ({ ...prev, [col.name]: e.target.value }))}
+                          rows={3}
+                          className="bg-white text-base leading-relaxed"
+                        />
+                      ) : (
+                        <p className="text-base leading-relaxed whitespace-pre-wrap text-gray-900">
+                          {currentRow.writeData[col.name] || '-'}
+                        </p>
+                      )}
+
+                      {(currentRow.workerStatus === 'completed' || currentRow.reviewStatus === 'rejected') && !isEditing && (
+                        <div className="mt-2 space-y-2">
+                          <div className="flex gap-2">
+                            <Button
+                              variant={columnReviews[col.name]?.status === 'confirmed' ? 'default' : 'outline'}
+                              size="sm"
+                              className={columnReviews[col.name]?.status === 'confirmed' ? 'bg-green-600 hover:bg-green-700' : ''}
+                              onClick={() => setColumnStatus(col.name, 'confirmed')}
+                            >
+                              <Check className="h-3 w-3 mr-1" />
+                              Completed
+                            </Button>
+                            <Button
+                              variant={columnReviews[col.name]?.status === 'rejected' ? 'destructive' : 'outline'}
+                              size="sm"
+                              onClick={() => setColumnStatus(col.name, 'rejected')}
+                            >
+                              <X className="h-3 w-3 mr-1" />
+                              Unfinished
+                            </Button>
+                          </div>
+
+                          {columnReviews[col.name]?.status === 'rejected' && (
+                            <Textarea
+                              value={columnReviews[col.name]?.comment || ''}
+                              onChange={(e) => setColumnComment(col.name, e.target.value)}
+                              placeholder={`Rejection reason for "${col.name}"`}
+                              rows={2}
+                              className="bg-white text-sm"
+                            />
+                          )}
+
+                          {currentRow.columnReviewData?.[col.name]?.comment && currentRow.reviewStatus !== 'pending' && (
+                            <p className="text-xs text-red-600 italic">
+                              Previous comment: {currentRow.columnReviewData[col.name].comment}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+
+            return (
+              <div className="rounded-lg border overflow-hidden divide-y divide-border">
+                {alternatingGroups
+                  ? alternatingGroups.map((group, gIdx) =>
+                      group.mode === 'read'
+                        ? renderReadSection(group.columns, `read-${gIdx}`)
+                        : renderWriteSection(group.columns, `write-${gIdx}`)
+                    )
+                  : (
+                    <>
+                      {readColumns.length > 0 && renderReadSection(readColumns, 'read-legacy')}
+                      {renderWriteSection(writeColumns, 'write-legacy')}
+                    </>
+                  )}
                 {isEditing && (
-                  <div className="px-5 py-3 flex gap-2 justify-end">
+                  <div className="bg-emerald-50 px-5 py-3 flex gap-2 justify-end">
                     <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
                       Cancel
                     </Button>
@@ -362,8 +398,8 @@ export default function ReviewerTaskPage({ params }: { params: Promise<{ taskId:
                   </div>
                 )}
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {currentRow.workerStatus === 'passed' && (
             <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-4 py-3 mt-3">

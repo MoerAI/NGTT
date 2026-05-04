@@ -16,6 +16,24 @@ import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, SkipForward, ArrowRight } from 'lucide-react';
 import type { ColumnConfig } from '@/lib/types';
 
+type ColumnGroup =
+  | { mode: 'read'; columns: ColumnConfig[] }
+  | { mode: 'write'; columns: ColumnConfig[] };
+
+function groupConsecutiveColumns(columns: ColumnConfig[]): ColumnGroup[] {
+  const groups: ColumnGroup[] = [];
+  for (const col of columns) {
+    if (col.mode !== 'read' && col.mode !== 'write') continue;
+    const last = groups[groups.length - 1];
+    if (last && last.mode === col.mode) {
+      last.columns.push(col);
+    } else {
+      groups.push({ mode: col.mode, columns: [col] });
+    }
+  }
+  return groups;
+}
+
 export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: string }> }) {
   const { taskId } = use(params);
   const { task } = useTaskDetail(taskId);
@@ -37,6 +55,9 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
 
   const writeColumns = task?.columns.filter((c) => c.mode === 'write') || [];
   const readColumns = task?.columns.filter((c) => c.mode === 'read') || [];
+  const alternatingGroups = task?.alternatingMode
+    ? groupConsecutiveColumns(task.columns)
+    : null;
 
   const completedCount = rows.filter((r) => r.workerStatus === 'completed' || r.workerStatus === 'passed').length;
 
@@ -171,42 +192,43 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
         </div>
       )}
 
-      <div className="rounded-lg border overflow-hidden">
-        {readColumns.length > 0 && (
-          <div className="bg-blue-50 border-b border-blue-100">
-            <div className="px-4 py-2 bg-blue-100/70 border-b border-blue-200">
-              <span className="text-sm font-semibold text-blue-800">📖 Read Section</span>
-            </div>
-            <div className="divide-y divide-blue-100">
-              {readColumns.map((col) => (
-                <div key={col.name} className="px-5 py-3">
-                  <p className="text-xs font-medium text-blue-600 mb-1.5">{col.name}</p>
-                  <p className="text-base leading-relaxed whitespace-pre-wrap text-gray-900">
-                    {currentRow?.readData[col.name] || '-'}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="bg-amber-50">
-          <div className="px-4 py-2 bg-amber-100/70 border-b border-amber-200">
-            <span className="text-sm font-semibold text-amber-800">✏️ Write Section</span>
-          </div>
-          <div className="px-5 py-4 space-y-4">
-            {writeColumns.map((col) => (
-              <WriteField
-                key={col.name}
-                column={col}
-                value={writeValues[col.name] || ''}
-                onChange={(value) =>
-                  setWriteValues((prev) => ({ ...prev, [col.name]: value }))
+      <div className="rounded-lg border overflow-hidden divide-y divide-border">
+        {alternatingGroups
+          ? alternatingGroups.map((group, gIdx) =>
+              group.mode === 'read' ? (
+                <ReadSectionBlock
+                  key={`read-${gIdx}`}
+                  columns={group.columns}
+                  readData={currentRow?.readData}
+                />
+              ) : (
+                <WriteSectionBlock
+                  key={`write-${gIdx}`}
+                  columns={group.columns}
+                  writeValues={writeValues}
+                  onChange={(name, value) =>
+                    setWriteValues((prev) => ({ ...prev, [name]: value }))
+                  }
+                />
+              )
+            )
+          : (
+            <>
+              {readColumns.length > 0 && (
+                <ReadSectionBlock
+                  columns={readColumns}
+                  readData={currentRow?.readData}
+                />
+              )}
+              <WriteSectionBlock
+                columns={writeColumns}
+                writeValues={writeValues}
+                onChange={(name, value) =>
+                  setWriteValues((prev) => ({ ...prev, [name]: value }))
                 }
               />
-            ))}
-          </div>
-        </div>
+            </>
+          )}
       </div>
 
       <div className="flex justify-between items-center mt-4">
@@ -264,6 +286,62 @@ export default function WorkerTaskPage({ params }: { params: Promise<{ taskId: s
             Go to Pending
           </Button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function ReadSectionBlock({
+  columns,
+  readData,
+}: {
+  columns: ColumnConfig[];
+  readData: Record<string, string> | undefined;
+}) {
+  if (columns.length === 0) return null;
+  return (
+    <div className="bg-blue-50">
+      <div className="px-4 py-2 bg-blue-100/70 border-b border-blue-200">
+        <span className="text-sm font-semibold text-blue-800">📖 Read Section</span>
+      </div>
+      <div className="divide-y divide-blue-100">
+        {columns.map((col) => (
+          <div key={col.name} className="px-5 py-3">
+            <p className="text-xs font-medium text-blue-600 mb-1.5">{col.name}</p>
+            <p className="text-base leading-relaxed whitespace-pre-wrap text-gray-900">
+              {readData?.[col.name] || '-'}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function WriteSectionBlock({
+  columns,
+  writeValues,
+  onChange,
+}: {
+  columns: ColumnConfig[];
+  writeValues: Record<string, string>;
+  onChange: (name: string, value: string) => void;
+}) {
+  if (columns.length === 0) return null;
+  return (
+    <div className="bg-amber-50">
+      <div className="px-4 py-2 bg-amber-100/70 border-b border-amber-200">
+        <span className="text-sm font-semibold text-amber-800">✏️ Write Section</span>
+      </div>
+      <div className="px-5 py-4 space-y-4">
+        {columns.map((col) => (
+          <WriteField
+            key={col.name}
+            column={col}
+            value={writeValues[col.name] || ''}
+            onChange={(value) => onChange(col.name, value)}
+          />
+        ))}
       </div>
     </div>
   );

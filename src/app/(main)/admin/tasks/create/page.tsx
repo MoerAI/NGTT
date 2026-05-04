@@ -32,6 +32,7 @@ export default function TaskCreatePage() {
   const [columns, setColumns] = useState<ColumnConfig[]>([]);
   const [workerUid, setWorkerUid] = useState('');
   const [disableSkip, setDisableSkip] = useState(false);
+  const [alternatingMode, setAlternatingMode] = useState(false);
 
   const handleFileUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -168,6 +169,7 @@ export default function TaskCreatePage() {
       status: 'active',
       createdBy: user.uid,
       allowSkip: !disableSkip,
+      alternatingMode,
     };
 
     try {
@@ -392,20 +394,40 @@ export default function TaskCreatePage() {
           <CardHeader>
             <CardTitle>Task Options</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="disable-skip"
-                checked={disableSkip}
-                onCheckedChange={(checked) => setDisableSkip(checked === true)}
-              />
-              <Label htmlFor="disable-skip" className="cursor-pointer">
-                I can&apos;t do 비활성화
-              </Label>
+          <CardContent className="space-y-5">
+            <div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="disable-skip"
+                  checked={disableSkip}
+                  onCheckedChange={(checked) => setDisableSkip(checked === true)}
+                />
+                <Label htmlFor="disable-skip" className="cursor-pointer">
+                  I can&apos;t do 비활성화
+                </Label>
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                체크 시 작업자가 &quot;I can&apos;t do&quot; 버튼을 사용할 수 없습니다.
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground mt-2">
-              체크 시 작업자가 &quot;I can&apos;t do&quot; 버튼을 사용할 수 없습니다.
-            </p>
+
+            <div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="alternating-mode"
+                  checked={alternatingMode}
+                  onCheckedChange={(checked) => setAlternatingMode(checked === true)}
+                />
+                <Label htmlFor="alternating-mode" className="cursor-pointer">
+                  Alternating Read / Write Mode
+                </Label>
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                When enabled, the labeling screen renders Read and Write sections in the column
+                order configured above (e.g. Read 1 → Write 1 → Read 2 → Write 2), instead of
+                grouping all Read columns followed by all Write columns.
+              </p>
+            </div>
           </CardContent>
         </Card>
       )}
