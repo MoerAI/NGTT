@@ -50,3 +50,6 @@ agent_gpt5_third_alternatives_s0-eall_450.csv
 /playwright-report/
 /blob-report/
 /e2e/.auth/
+
+# Public example env (no secrets)
+!.env.example
